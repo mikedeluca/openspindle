@@ -34,8 +34,18 @@ export const SharedToolSchema = z
   })
   .superRefine((tool, ctx) => {
     const presets = tool.presets ?? []
-    if (new Set(presets.map((p) => p.id)).size !== presets.length || presets.some((p) => (p.stepdown !== null && p.stepdown > tool.fluteLength) || (p.stepover !== null && p.stepover > tool.diameter)))
-      ctx.addIssue({ code: "custom", message: "Inconsistent shared cutting presets." })
+    if (
+      new Set(presets.map((p) => p.id)).size !== presets.length ||
+      presets.some(
+        (p) =>
+          (p.stepdown !== null && p.stepdown > tool.fluteLength) ||
+          (p.stepover !== null && p.stepover > tool.diameter)
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Inconsistent shared cutting presets.",
+      })
     if (
       tool.fluteLength > tool.overallLength ||
       (tool.tipDiameter !== null && tool.tipDiameter > tool.diameter) ||
@@ -79,11 +89,24 @@ function entryFields(tool: Tool) {
     throw new Error(`${tool.name}: unsupported cutter kind ${tool.kind}.`)
   const presets = tool.presets.flatMap((p) => {
     const parsed = SharedPresetSchema.safeParse({
-      id: p.id, name: p.name, material: p.material, rpm: p.rpm,
-      feedRate: p.feedRate, plungeFeed: p.plungeFeed,
-      stepdown: p.stepdown, stepover: p.stepover,
+      id: p.id,
+      name: p.name,
+      material: p.material,
+      rpm: p.rpm,
+      feedRate: p.feedRate,
+      plungeFeed: p.plungeFeed,
+      stepdown: p.stepdown,
+      stepover: p.stepover,
     })
-    if (!parsed.success || (parsed.data.stepdown !== null && (tool.geometry.fluteLength === null || parsed.data.stepdown > tool.geometry.fluteLength)) || (parsed.data.stepover !== null && (tool.diameter === null || parsed.data.stepover > tool.diameter))) return []
+    if (
+      !parsed.success ||
+      (parsed.data.stepdown !== null &&
+        (tool.geometry.fluteLength === null ||
+          parsed.data.stepdown > tool.geometry.fluteLength)) ||
+      (parsed.data.stepover !== null &&
+        (tool.diameter === null || parsed.data.stepover > tool.diameter))
+    )
+      return []
     return [parsed.data]
   })
   return {
@@ -108,14 +131,25 @@ export function sharedGeometryMatches(tool: Tool, entry: SharedTool) {
   try {
     const local = entryFields(tool)
     const geometry = Object.entries(local).filter(([key]) => key !== "presets")
-    if (!geometry.every(([key, value]) => JSON.stringify(value) === JSON.stringify(entry[key as keyof SharedTool]))) return false
+    if (
+      !geometry.every(
+        ([key, value]) =>
+          JSON.stringify(value) ===
+          JSON.stringify(entry[key as keyof SharedTool])
+      )
+    )
+      return false
     // Legacy files never clear local presets. New files compare incoming IDs
     // independently so unrelated local presets remain untouched.
     if (!entry.presets) return true
     return entry.presets.every((p) => {
       const match = local.presets?.find((q) => q.id === p.id)
-      return match !== undefined && Object.keys(p).every((key) =>
-        p[key as keyof SharedPreset] === match[key as keyof SharedPreset]
+      return (
+        match !== undefined &&
+        Object.keys(p).every(
+          (key) =>
+            p[key as keyof SharedPreset] === match[key as keyof SharedPreset]
+        )
       )
     })
   } catch {
@@ -148,12 +182,14 @@ export function fromShared(entry: SharedTool, existing: readonly Tool[]): Tool {
     vendor: entry.manufacturer,
     productId: entry.productId,
     presets: (entry.presets ?? []).map((p) => ({
-      ...createPreset(), ...p,
+      ...createPreset(),
+      ...p,
       feedPerTooth: p.feedRate / (p.rpm * entry.flutes),
-      cuttingSpeed: Math.PI * entry.diameter * p.rpm / 1000,
+      cuttingSpeed: (Math.PI * entry.diameter * p.rpm) / 1000,
       useStepdown: p.stepdown !== null,
       useStepover: p.stepover !== null,
-      description: "Imported shared cutting preset; verify material and machine setup.",
+      description:
+        "Imported shared cutting preset; verify material and machine setup.",
     })),
     geometry: {
       ...tool.geometry,

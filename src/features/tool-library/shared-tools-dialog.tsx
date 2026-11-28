@@ -111,9 +111,21 @@ export function SharedToolsDialog({ onClose }: { onClose: () => void }) {
           productId: tool.productId,
           geometry: tool.geometry,
           shared: tool.shared,
-          presets: entry.presets ? [...existing.presets.filter((p) => !tool.presets.some((incoming) => incoming.id === p.id)), ...tool.presets] : existing.presets,
-          // An authored display mesh may no longer match the replaced geometry.
-          model: null,
+          presets: entry.presets
+            ? [
+                ...existing.presets.filter(
+                  (p) => !tool.presets.some((incoming) => incoming.id === p.id)
+                ),
+                ...tool.presets,
+              ]
+            : existing.presets,
+          // Preset-only updates do not invalidate an authored display mesh.
+          model: sharedGeometryMatches(existing, {
+            ...entry,
+            presets: undefined,
+          })
+            ? existing.model
+            : null,
         }
       if (existing && choice === "copy")
         tool = { ...tool, shared: { ...tool.shared!, id: crypto.randomUUID() } }
@@ -154,7 +166,8 @@ export function SharedToolsDialog({ onClose }: { onClose: () => void }) {
         </div>
         <FieldDescription>
           Shared identity is independent of T number. Replacing a tool changes
-          current jobs that use it; copy keeps their geometry. Imported cutting presets are merged by ID; unrelated local presets are retained.
+          current jobs that use it; copy keeps their geometry. Imported cutting
+          presets are merged by ID; unrelated local presets are retained.
         </FieldDescription>
         <FieldGroup>
           {pending.map((entry) => {
@@ -182,7 +195,10 @@ export function SharedToolsDialog({ onClose }: { onClose: () => void }) {
                   options={[
                     { value: "keep", label: "Keep local" },
                     { value: "copy", label: "Import separate copy" },
-                    { value: "replace", label: "Replace local geometry and imported presets" },
+                    {
+                      value: "replace",
+                      label: "Replace local geometry and imported presets",
+                    },
                   ]}
                   onValueChange={(v) => {
                     setChoices({ ...choices, [entry.id]: v })
