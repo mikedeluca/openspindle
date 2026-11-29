@@ -11,7 +11,110 @@ Spinnvill is a desktop app for preparing, checking and running jobs on a Makera 
 > [!WARNING]
 > Spinnvill is early ALPHA software for a machine that can hurt you and itself. Some features have not run on a real Z1 yet: see [Status and safety](#status-and-safety). Review every program before you run it, and keep the machine's emergency stop within reach.
 
-## Features
+## What's different from OpenSpindle?
+
+Spinnvill keeps OpenSpindle's Makera Z1 controller, plate-based workspace, NC import, Fusion 360 integration, PCB workflows and firmware-aware preview, and extends them into a more complete workshop environment. The following comparison describes the features on Spinnvill's `main` branch, not necessarily every downloadable release. It is relative to [upstream OpenSpindle](https://github.com/openspindle/openspindle); see the [live source comparison](https://github.com/passeride/openspindle/compare/openspindle:main...passeride:main) for the exact code differences.
+
+| Area | What's added or extended in Spinnvill |
+| --- | --- |
+| Built-in CAM | Dedicated Facing wizard, cutting-data calculator, reusable machining processes and parametric engraving |
+| FreeCAD | Job/operation handoff with stock, finished model, material and shared cutter library |
+| Patterns & textures | Mathematical XYZ formulas, ten presets, multiple layers, masks, cutout, JSON recipes and G-code |
+| Simulation & 3D | Stock-removal playback, V-bit geometry, selectable height-field/volumetric engines, reference models and layer controls |
+| Machine connectivity | Experimental USB serial alongside TCP/Wi-Fi, more resilient session handling |
+| Machine protection | Tool-setter visualization, clearance and spindle-start checks, bounded probing safeguards |
+| Operator controls | SpaceMouse, gamepad Step jogging, live feed/spindle overrides and spindle fan control |
+| Probing & metrology | Optional guided setup, inspection, repeatability, probe-tip and Anchor 1 calibration |
+| Job history | Persistent archives of actual runs, original/prepared NC, frozen setup and optional camera images |
+| Always-on host | Authenticated browser monitor, remote FreeCAD inbox, shared library and dual-camera timelapses |
+| Desktop & workflow | Linux AppImage builds, fork CI packages, Save/Save As, persistent navigation preferences and Spinnvill branding |
+
+### Built-in CAM and guided setup
+
+- **Facing:** a dedicated tab and editable operation with a Tool → Area → Cut → Entry → Review wizard. Select cutters from the existing tool library, preview the machining area, final surface and protected regions, and create the toolpath without leaving the application.
+- Horizontal, vertical and cross-hatch rasters, optional border-first passes with verified cleared-pocket entry, multiple depth passes, outside-stock entry and routing around modeled clamps and the fixed tool setter. Unreachable paths are rejected rather than silently skipped.
+- Feeds and speeds assistance using cutting speed, chip load, cutter geometry and flute count, with spindle-limit handling. Save tool/material presets, apply matching stock-material recipes and choose whether a preset supplies stepdown and stepover. Review all suggested values before cutting.
+- Guided stock, workholding, work-zero and tool setup beside the 3D view; reusable processes retain setup, operations and tool snapshots, with device/anchor-frame validation.
+
+See [Guided workshop](docs/guided-workshop.md).
+
+### Parametric patterns, engraving and textures
+
+- Dedicated **Patterns** workspace and editable Pattern / Texture operations in Prepare. Define curves with mathematical XYZ expressions, named slider parameters, and path sampling in a restricted formula environment.
+- Ten starting recipes: Guilloché rosette, concentric rings, sunburst, turbine, Archimedean spirals, Flinqué waves, basketweave, Clous de Paris, perlage and Grain d'orge.
+- Combine coloured pattern layers with independent cutting parameters, shared tool bindings, adjustable line width and visibility. Protect material using circular masks or dial numerals in a local font; add an optional circular profile cutout.
+- Preview the toolpaths and sampled 3D removal with V-bits or the specified profile cutter. Copy/download G-code or apply the generated program to a saved operation.
+- Import/export editable JSON recipes, including formulae, masks, layers and cutting settings, for exchange with other projects and compatible applications such as Noteriv.
+- Standalone Rust engine with native CLI and WebAssembly builds, plus a browser editor and labelled local JavaScript fallback.
+
+See [Patterns / Textures](docs/patterns.md) and [the standalone engine](patterns/README.md).
+
+### FreeCAD integration and shared tooling
+
+- The companion [FreeCAD Makera Bridge](https://github.com/passeride/FreeCadMakeraBridge) can hand off a full CAM job or an individual operation to Spinnvill. The `.ospjob` package includes NC, checksum, stock bounds, a finished-part mesh in work coordinates, and available material metadata.
+- Import FreeCAD tool comments and cutter definitions, retain stable tool identities independently of machine T numbers, and exchange versioned `.osptools` libraries with geometry and cutting presets. Review conflicts before replacing existing definitions; local machine offsets and tool models are not silently replaced by preset-only updates.
+- View the desired finished model alongside stock and toolpaths; manually import STEP/GLB reference models, adjust their display alignment and compare nominal remaining material to the intended shape. Display changes do not change the actual work coordinates or NC.
+- Preserve material appearance and available FreeCAD properties, with a shared material editor, PBR colour, roughness, metalness and procedural textures. Physical properties are informational, not automatic cutting recommendations.
+- Send jobs locally to the desktop app or to the authenticated host inbox over the network. Receipt never starts machining.
+
+See [Guided workshop](docs/guided-workshop.md#shared-freecad-tool-library), [Models](docs/models.md) and [host handoff](docs/always-on-host.md#freecad-handoff).
+
+### 3D visualization and material removal
+
+- Worker-based stock-removal playback that follows the Job timeline in both directions; generated probing moves stay on the timeline without cutting the virtual stock.
+- Dimension-aware flat cutter and V-bit simulation, including tapered profiles and flat tips. Missing tool geometry is flagged instead of inventing a cutter shape.
+- Configurable sampling resolution (128–1024), adaptive simplification of flat stock, sharper cut edges, separate surface normals, normal maps and material textures.
+- Choose **Height field** (default) or **Volume (experimental)** in Settings; volumetric rendering uses finite cutter lengths and reusable blocks, with accelerated engraving and playback. Both engines remain sampled previews with limitations.
+- Compact display-layer controls for completed/upcoming paths, cutting/rapid/probe moves, tool, stock, fixtures, bed, tool setter, origins and path-ahead highlighting. Set operation colours and visibility independently of machining; hidden display layers do not disable operations.
+- Shared navigation across workspace views, retained camera orientation between tabs, crisp XYZ labels and improved handling of coplanar surfaces, camera flicker and live removal updates.
+
+### Connectivity, device control and machine protection
+
+- Experimental FTDI **USB serial** in the desktop and host, with explicit device/profile selection, identity handshake, fresh telemetry and full program readback verification; TCP/Wi-Fi remains available.
+- More resilient TCP session handling and upload/readback timing; delayed status and uncertain command results are handled conservatively. No automatic USB/TCP failover or job resume.
+- Visualize the fixed tool setter on the bed, report its triggered state and check configured clearance against machine-coordinate motion, work offsets, G90/G91 and tool changes. Diagnostics identify offending G-code lines and offsets.
+- Guard tool measurement and spindle start against unsafe setter state. Compiled Makera Pattern jobs retract and move clear of the tool setter with the spindle stopped before spindle start. These checks reduce specific risks; they are not a general collision detector.
+- **SpaceMouse / SpaceNavigator** navigation with per-axis sensitivity and direction, dominant-axis mode and live input meters. Xbox-style gamepad finite Step controls on physical Z1 and Direct steering in the simulator only.
+- Feed/spindle override sliders during active jobs, spindle fan power control, more stable estimated finish time, improved camera fullscreen/transfer behaviour and firmware anchor-reply handling.
+
+See [USB serial](docs/usb-serial.md), [Device controls](docs/device-controls.md), [Design rules](docs/design-rules.md), [Gamepad controls](docs/gamepad-prototype.md) and [SpaceMouse navigation](#spacemouse-navigation).
+
+### Guided probing and metrology
+
+- Keep the simple Z-surface workflow by default, or opt into extended probing guides from Settings.
+- Inspection reports with raw JSON/CSV exports, repeatability experiments and reviewed measurement-to-setup proposals.
+- Probe-tip diameter and Anchor 1 calibration, bounded probe positioning and part-Z setup, with docked guides, individually checked contacts and temporary runs where appropriate.
+- Verify probe input, release and fresh stopped coordinates, require explicit setup confirmation, and halt/lock out further motion on uncertain bounded-contact outcomes.
+
+The guided workshop, metrology and gamepad foundation incorporates work by Joe Ralph from [his OpenSpindle fork](https://github.com/jralph/openspindle). See [integration credits and scope](docs/jralph-integration.md), [Metrology](docs/metrology.md), [Probe calibration](docs/probe-calibration.md) and [Probing](docs/probing.md).
+
+### Job history
+
+- The machine owner records actual runs independently of the Job tab, including completed, stopped, failed, lost and unverified outcomes.
+- Archive original and prepared NC, checksums, machine snapshots, progress timeline and observed durations; normal plate jobs also freeze operations, tools, setup, reference model, material and configuration.
+- Save images from an already enabled camera stream. Inspect previous jobs, download NC or export a complete desktop ZIP; open a separate copy of a previous plate without starting the machine or overwriting the current tool library.
+
+See [Job history](docs/guided-workshop.md#job-history).
+
+### Always-on CNC host and cameras
+
+- Optional standalone Node host for a dedicated workshop computer or Raspberry Pi-class Linux system. One persistent machine owner maintains the connection and job state independently of browser sessions.
+- Authenticated browser monitor with a persistent FreeCAD job inbox, progress, nominal stock removal, finished-part reference, history and camera views. Shared tool-library revisions protect against concurrent overwrites.
+- **Browser monitoring only for now:** deliberate Run, pause/resume and Stop actions are available through the existing interactive local terminal workflow, not browser controls. Uploading a job does not run it.
+- Independent Makera camera and Linux V4L2 workshop webcam, with separate opt-in per-job timelapses, configurable capture interval and MP4 export using ffmpeg.
+- Local data storage, access-token authentication, loopback binding by default and a sample systemd service. No automatic job restart or resume.
+
+See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses](docs/host-cameras.md).
+
+### Desktop packaging and project workflow
+
+- Windows and Linux package builds for the fork, including Linux x64 AppImage; macOS packaging retained. Build artifacts and tagged releases may differ from the latest main branch.
+- Save/Save As, a centred project filename and unsaved-change indicator; existing STEP-NC projects and legacy exchange identifiers remain compatible.
+- Independent Spinnvill logo, application identity and renamed integrations, while preserving OpenSpindle attribution and MIT licensing.
+
+**Maturity:** Spinnvill remains alpha software. USB on physical Z1 hardware, physical gamepad and guided machining workflows, FreeCAD round trips in installed environments, and host/camera performance on actual hardware require operator verification. The material-removal views are nominal simulations, not safety certifications. See [Status and safety](#status-and-safety) and the [manual test checklist](TESTING-NOW.md).
+
+## Core features inherited and extended from OpenSpindle
 
 - Plates on a 3D model of the Z1's bed, each with its stock, fixtures, work origin and tool table, drawn as Smooth Shades or as Shaded Edges with fine edge lines
 - Fixtures: the MDF bed, L-brackets, top clamps, dowel pins and 4th axis, or your own STEP and GLB models, each drawn as what it is made of
@@ -85,10 +188,13 @@ If something behaves differently, **Help › Export Protocol Trace…** saves th
 
 ## Documentation
 
+- [Always-on host](docs/always-on-host.md), [host cameras and timelapses](docs/host-cameras.md) and [USB serial](docs/usb-serial.md)
+- [FreeCAD Makera Bridge](https://github.com/passeride/FreeCadMakeraBridge), [shared cutter library](docs/guided-workshop.md#shared-freecad-tool-library) and [job history](docs/guided-workshop.md#job-history)
+- [Metrology](docs/metrology.md), [probe calibration](docs/probe-calibration.md) and [manual hardware test checklist](TESTING-NOW.md)
 - [Guided workshop](docs/guided-workshop.md): setup, facing, cutting presets, measurement proposals, reusable processes, material removal and simulator trials
 - [Probing](docs/probing.md): [Z surface](docs/touch-off.md), [height map](docs/height-map.md), [outline trace](docs/outline-trace.md), and [corners and centres](docs/3d-probing.md) with the 3D probe
 - [PCB operations](docs/pcb.md) from KiCad Gerber and Excellon files, and setting up pcb2gcode
-- [Patterns / Textures](docs/patterns.md): a standalone Rust/WASM formula generator, ten engraving presets, and editing an Spinnvill operation
+- [Patterns / Textures](docs/patterns.md): a standalone Rust/WASM formula generator, ten engraving presets, and editing a Spinnvill operation
 - [Fusion 360](docs/fusion360.md): install the add-in, connect, and import and update NC programs
 - [Stored anchors](docs/stored-anchors.md), [models](docs/models.md) and [design rules](docs/design-rules.md)
 - [Device controls](docs/device-controls.md) and [diagnosis](docs/device-controls.md#diagnosis), [running programs](docs/device-jobs.md) and [the height map](docs/device-height-map.md)
