@@ -623,12 +623,11 @@ const surfaceKey = (fixtures: readonly FixtureInstance[]) =>
   )
 
 /**
- * A plate whose fixtures that hold the stock down or stop it, such as top clamps and an
- * L-bracket, are placed on the stock (`holdDownPlacement`, `stopPlacement`): each enabled,
- * unlocked one that follows the stock (`followsStock`, on unless turned off) when it comes onto
- * the plate, is turned on, starts following again, or the stock moves or changes size, or the bed
- * or wasteboard under them changes. Stops
- * are placed first, then the rest one after another, each clear of those placed before it.
+ * A plate whose top clamps are placed on the stock (`holdDownPlacement`), after its L-brackets
+ * are stood on the bed and the stock pushed into them (`withStopsPlaced`): each enabled,
+ * unlocked clamp that follows the stock (`followsStock`, on unless turned off) when it comes onto
+ * the plate, is turned on, starts following again, or the stock moves or changes size, or the
+ * bed or wasteboard under it changes, one after another, each clear of those placed before it.
  * Moving one by hand, where the stock stays, turns its following off. A plate a command brings
  * in (`before` absent) keeps its fixtures where they are. An unchanged plate keeps its identity.
  */
