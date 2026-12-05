@@ -1,3 +1,4 @@
+import { Z1_FASTENERS } from "./z1-bed"
 import type { FixtureBounds, FixtureModel } from "@/domain/fixtures/definitions"
 import type { Point3 } from "@/domain/nc/gcode"
 import { holePoints } from "@/domain/fixtures/mount-points"
@@ -50,6 +51,8 @@ const SCREW_HOLES: readonly HoleXY[] = (
     [95.5, -18],
   ] as const
 ).map(toBody)
+/** The floor of its screws' 9.5 mm counterbores, 5.5 mm below its top, under the ridge the movable jaw slides over. */
+const SCREW_SEAT = 15.08 - 5.5
 const PIN_HOLES: readonly HoleXY[] = (
   [
     [-95.5, -7],
@@ -116,7 +119,15 @@ export class Z1LowProfileVise extends Fixture {
     }
     this.mountPoints = [
       ...holePoints("pin", "Pin hole", PIN_HOLES, 0),
-      ...holePoints("screw", "Screw hole", SCREW_HOLES, 0),
+      ...holePoints(
+        "screw",
+        "Screw hole",
+        SCREW_HOLES,
+        0,
+        [0, 0],
+        "hole",
+        Z1_FASTENERS.screw
+      ).map((point): MountPoint => ({ ...point, screwSeat: SCREW_SEAT })),
       ...jawFacePoints(
         "fixed-jaw",
         "Fixed jaw",

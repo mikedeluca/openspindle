@@ -33,8 +33,11 @@ export type MountPoint = z.infer<typeof MountPointSchema> & {
    * pin: a fixture's hole lines up with a bed's hole of the same fastener. Absent for the rest.
    */
   readonly fastener?: string
-  /** Its screw's head sits flush in it, in a countersink, rather than standing on the fixture. */
-  readonly countersunk?: true
+  /**
+   * A screw holds the fixture down through it, its head's underside this high in the fixture's
+   * frame: on the floor of the counterbore its head sits in.
+   */
+  readonly screwSeat?: number
   /**
    * Its screw's head presses on the stock's top, which reaches under it, rather than on the
    * fixture: an L-bracket's notch, which holds the stock pushed into its corner down.

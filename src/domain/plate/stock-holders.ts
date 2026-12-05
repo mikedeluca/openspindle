@@ -37,8 +37,8 @@ const SAME = 1e-6
 export type BedHole = {
   readonly position: Point3
   readonly fastener: string
-  /** Its screw's head sits flush in it. */
-  readonly countersunk?: true
+  /** A screw holds its fixture down through it, its head's underside at this height on the bed. */
+  readonly seat?: number
   /** Its screw's head presses on the stock's top. */
   readonly pressesStock?: true
 }
@@ -164,7 +164,14 @@ export function fixtureFastenings(
             position: fixturePointOnBed(instance, point.position),
             fastener: point.fastener,
             slot: point.feature === "slot",
-            countersunk: point.countersunk === true,
+            seat:
+              point.screwSeat === undefined
+                ? undefined
+                : fixturePointOnBed(instance, [
+                    point.position[0],
+                    point.position[1],
+                    point.screwSeat,
+                  ])[2],
             pressesStock: point.pressesStock === true,
           },
         ]
@@ -172,10 +179,10 @@ export function fixtureFastenings(
   )
   const holes = points
     .filter((point) => !point.slot)
-    .map(({ position, fastener, countersunk, pressesStock }): BedHole => ({
+    .map(({ position, fastener, seat, pressesStock }): BedHole => ({
       position,
       fastener,
-      ...(countersunk ? { countersunk: true } : {}),
+      ...(seat === undefined ? {} : { seat }),
       ...(pressesStock ? { pressesStock: true } : {}),
     }))
   const slotted = points.filter((point) => point.slot)
@@ -723,9 +730,9 @@ export type ScrewHead = {
 /**
  * The heads of the screws that hold the plate's fixtures down, where the machine's kit gives
  * their size: one in a top clamp's slot, over the hole of the bed it is screwed into, on the
- * clamp's top; one in each hole over a hole of the bed, on the fixture's top, but where it sits
- * flush in a countersink, as in an L-bracket's, and on the stock's top where it presses on the
- * stock, as in the thin L-bracket's notches. A slot or hole over none has no screw in it.
+ * clamp's top; one in each hole with a screw seat, on the floor of its counterbore (an L-bracket's,
+ * flush with its top, and the vise's and vacuum table's); and one in each hole that presses on
+ * the stock over a hole of the bed, on the stock's top, as in the thin L-bracket's notches. A slot or hole over none has no screw in it.
  */
 export function screwHeads(setup: PlateSetup): ScrewHead[] {
   const sizes = kitForSetup(setup).screwHeads
@@ -744,8 +751,7 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
       ? stock.max[2]
       : surface
   return setup.fixtures.flatMap((instance) => {
-    const { kind } = instance.definition
-    if (!instance.enabled || isBedKind(kind) || kind === "wasteboard") return []
+    if (!instance.enabled) return []
     const own = fixtureFastenings(instance)
     if (!own.holes.length && !own.slots.length) return []
     const top = Math.max(
@@ -754,7 +760,7 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
     const head = (
       at: readonly number[],
       fastener: string,
-      pressesStock = false
+      bottom: (radius: number) => number
     ): ScrewHead[] => {
       const size = sizes[fastener] as (typeof sizes)[string] | undefined
       if (!size) return []
@@ -762,7 +768,7 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
         {
           fixtureId: instance.id,
           centre: [at[0], at[1]],
-          bottom: pressesStock ? pressedTop(at, size.diameter / 2) : top,
+          bottom: bottom(size.diameter / 2),
           ...size,
         },
       ]
@@ -770,13 +776,18 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
     return [
       ...own.slots.flatMap((slot) => {
         const under = holeUnderSlot(slot, holes)
-        return under ? head(under.position, slot.fastener) : []
+        return under ? head(under.position, slot.fastener, () => top) : []
       }),
-      ...own.holes.flatMap((hole) =>
-        !hole.countersunk && holeUnder(hole, holes)
-          ? head(hole.position, hole.fastener, hole.pressesStock)
-          : []
-      ),
+      ...own.holes.flatMap((hole) => {
+        const { seat } = hole
+        if (seat !== undefined)
+          return head(hole.position, hole.fastener, () => seat)
+        if (hole.pressesStock && holeUnder(hole, holes))
+          return head(hole.position, hole.fastener, (radius) =>
+            pressedTop(hole.position, radius)
+          )
+        return []
+      }),
     ]
   })
 }

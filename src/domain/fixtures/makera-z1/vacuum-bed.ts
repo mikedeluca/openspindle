@@ -1,3 +1,4 @@
+import { Z1_FASTENERS } from "./z1-bed"
 import type { FixtureBounds, FixtureModel } from "@/domain/fixtures/definitions"
 import type { Point3 } from "@/domain/nc/gcode"
 import { holePoints } from "@/domain/fixtures/mount-points"
@@ -37,6 +38,12 @@ const SCREW_HOLES: readonly HoleXY[] = (
   ] as const
 ).map(toPlate)
 
+/**
+ * The floor of its screws' 9.5 mm counterbores, under the MDF: 5.5 mm below its vacuum field,
+ * 2 mm below the MDF's seat, 14.61 mm up.
+ */
+const SCREW_SEAT = 19.95 - 5.34 - 2 - 5.5
+
 /** On the aluminium bed, Anchor 1 being 88, 88 from the bed's centre. */
 const ON_BED: Point3 = [PLATE_ON_BED[0] + 88, PLATE_ON_BED[1] + 88, -6]
 
@@ -71,7 +78,15 @@ export class Z1VacuumBed extends Fixture {
     offset: [0, 0, 0],
   }
   readonly mountPoints: readonly MountPoint[] = [
-    ...holePoints("screw", "Screw hole", SCREW_HOLES, 0),
+    ...holePoints(
+      "screw",
+      "Screw hole",
+      SCREW_HOLES,
+      0,
+      [0, 0],
+      "hole",
+      Z1_FASTENERS.screw
+    ).map((point): MountPoint => ({ ...point, screwSeat: SCREW_SEAT })),
     top("rim-front-left", "Rim, front left", 0, 0),
     top("rim-front-right", "Rim, front right", PLATE[0], 0),
     top("rim-back-left", "Rim, back left", 0, PLATE[1]),

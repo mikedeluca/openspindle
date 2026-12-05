@@ -33,6 +33,9 @@ const NOTCHES: readonly HoleXY[] = [
   [12, 45],
 ]
 
+/** How deep the pockets around its screw holes are, which its screws' heads sit flush in. */
+const POCKET = 2
+
 /** How long and how wide each arm is. */
 const ARM = { length: 100, width: 15 } as const
 
@@ -68,7 +71,10 @@ abstract class Z1LBracket extends Fixture {
         STEP_ORIGIN,
         "hole",
         Z1_FASTENERS.screw
-      ).map((point): MountPoint => ({ ...point, countersunk: true })),
+      ).map((point): MountPoint => ({
+        ...point,
+        screwSeat: this.height - POCKET,
+      })),
       ...holePoints(
         "notch",
         "Notch",
