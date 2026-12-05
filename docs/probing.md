@@ -46,6 +46,15 @@ On the Z1 none of them is ruled out by the plate: where the firmware's Z probe c
 
 On a Z1 plate with the 4th axis module (`makera-z1/rotary-z`), **Z surface** runs the firmware's own 4th axis probe, as Makera's controller does on a 4th axis: `M495 X0 Y0 O0 P1` touches the chuck's body 3 mm behind where the machine's configuration has its seat, on its rotation axis (`coordinate.rotation_offset_x`, `_y`), sets work Z there to `rotation_offset_z`, so work Z0 is on the axis, and goes up and over to the machine's clearance in Y, then X, away from the chuck; `G10 L2 P0 A0` then puts A's zero at its home. The machine must be homed with the module plugged in: homing finds the module and homes A. Work X and Y come from the plate's anchors, as for the Z probe, and work Y0 must be on the rotation axis, where 4th axis programs have it; a plate with a touch-off keeps its work Z on the axis. The ordinary Z probe does not run on such a plate.
 
+### Measuring the probe and checking it is alive
+
+On the Z1, every probing operation changes to its probe (`M6 T0` or `M6 T9999`) and then sends `M491`, which measures the held probe on the tool setter again (`fill_cali_scripts`). Two reasons:
+
+- **Length:** the probe's length is measured as it is now, so a bent stylus is measured, not assumed.
+- **Alive check:** the firmware halts with "Probe dead or not set" (`M492.3`) unless the probe's own input fired as it touched the setter. A dead or unplugged probe stops there, never on the stock.
+
+`M6` alone does neither when the probe is already held.
+
 ### Squaring the stock on the 4th axis
 
 A has no home of its own, so a stock's faces can be at any angle once it is seated in the chuck. The guided setup's 4th axis step squares it with one press (`SquareFace`, `src/domain/fixtures/makera-z1/square-face.ts`), once the stock's size is in, the work origin is on the axis at the stock's end, and the plate's anchors were read from its connected device:

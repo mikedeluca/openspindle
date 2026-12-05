@@ -90,9 +90,12 @@ export const Z1_PROBING_NC: ProbingNc = {
    * M5 stops the spindle, G21 G90 selects millimetres and absolute distances, and M6 changes to
    * the probe by hand: the firmware calibrates it on the tool setter and returns over where the
    * change began (`fill_change_scripts`, `fill_cali_scripts`). A probe already held changes
-   * nothing.
+   * nothing, so M491 then measures it on the tool setter again (`fill_cali_scripts`): its length
+   * as it is now, bent or not, and, with M492.3, a halt ("Probe dead or not set") unless the
+   * probe's own input fired as it touched the setter. A dead or unplugged probe stops there,
+   * never on the stock.
    */
-  select: (probe) => ["M5", "G21 G90", `M6 T${probe.number}`],
+  select: (probe) => ["M5", "G21 G90", `M6 T${probe.number}`, "M491"],
   /**
    * M494.0 switches the probe's laser on. It is not queued with the moves, so nothing switches it
    * off again: the firmware does that itself after five minutes or at the next tool change.

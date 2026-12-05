@@ -102,6 +102,8 @@ const opening = ({ origin, probe }: SquareFacePlan) => [
   "M5",
   "G21 G90",
   `M6 T${probe}`,
+  // Measured on the tool setter, and checked alive there, even when already held.
+  "M491",
   ...workOffsetLines(origin),
   LIFT,
 ]

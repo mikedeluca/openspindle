@@ -75,7 +75,7 @@ const Z1 = {
 
 const G_CODES = new Set([10, 28, 32, 38.2, 38.3, 38.4, 38.5, 38.6, 53])
 /** Tool changes and the firmware's automation, and codes of the Z1's NC that move nothing. */
-const M_CODES = new Set([6, 370, 494, 494.1, 494.2, 495])
+const M_CODES = new Set([6, 370, 491, 494, 494.1, 494.2, 495])
 /** M480 with a subcode: the firmware's 3D probing, which `routineOf` tells apart by its text. */
 const runsOrigin = (code: number) =>
   Math.trunc(code) === ORIGIN_ROUTINE && code !== ORIGIN_ROUTINE
@@ -263,6 +263,7 @@ class Z1Preview implements GCodeFirmware {
     const moves = new Moves(block.position)
     const g = (code: number) => block.gCodes.includes(code)
     if (block.mCodes.includes(6)) return this.change(block, moves)
+    if (block.mCodes.includes(491)) return this.calibrate(block, moves)
     if (block.mCodes.includes(495)) return this.automation(block, moves)
     if (block.mCodes.some(runsOrigin)) return this.originProbing(block)
     if (g(53)) return this.machineMove(block, moves)
@@ -660,6 +661,26 @@ class Z1Preview implements GCodeFirmware {
     const back = { ...RAPID, tool: to, status: holding(to) }
     moves.z(frame.z(Z1.clearanceZ), back)
     moves.xy([x, y], back)
+  }
+
+  /**
+   * M491 (`fill_cali_scripts` with the held tool): up to the clearance, over the tool setter, a
+   * fast touch, back, a slow touch and up to the safe height, then back up to the clearance and
+   * over to where it began. It measures the held tool again; with a probe, it halts unless the
+   * probe's input fired on the setter (M492.3).
+   */
+  private calibrate(block: FirmwareBlock, moves: Moves): FirmwareEffect {
+    const { frame } = this
+    const [x, y] = moves.at
+    const tool = this.active ?? block.tool
+    const style = { ...RAPID, tool, status: holding(tool) }
+    moves.z(frame.z(Z1.clearanceZ), style)
+    moves.xy(frame.fromAnchor(SETTER_FROM_ANCHOR), style)
+    this.touches(moves, { tool, status: holding(tool), toolSetterTouch: true })
+    moves.z(frame.z(Z1.safeZ), style)
+    moves.z(frame.z(Z1.clearanceZ), style)
+    moves.xy([x, y], style)
+    return { moves: moves.list }
   }
 
   /** A fast touch, back off, a slow touch: calibration's and the Z probe's (G38 distances). */
