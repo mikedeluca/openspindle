@@ -18,6 +18,7 @@ import { OVERLAP_TOLERANCE, placedSolids } from "../fixtures/solids"
 import type { Point3 } from "../primitives"
 import type { Plate, PlateSetup } from "./plate"
 import { CONTACT, stockBox } from "./workholding"
+import { moveSetupItem } from "./setup-items"
 import type { BedBox } from "./workholding"
 
 /**
@@ -480,89 +481,64 @@ function holdDownPlacement(
   return best?.placement ?? null
 }
 
-/**
- * Where a fixture that stops the stock goes: turned and moved so at least two of its holes are
- * over the surface's holes for their fasteners (all of them, where it has fewer), with its
- * corner nearest the stock's corner it would hold; where nothing lines up, its corner on the
- * stock's corner, turned as it is. Null where it cannot go anywhere free.
- */
-function stopPlacement(
-  setup: PlateSetup,
-  instance: FixtureInstance,
-  stock: BedBox,
-  obstacles: readonly BedBox[]
-): Placement | null {
-  const surface = surfaceTop(setup)
-  const holes = surfaceHoles(setup)
-  let best: { placement: Placement; distance: number; fits: number } | null =
-    null
-  let fallback: Placement | null = null
-  for (const turn of TURNS) {
-    const trial = {
-      ...instance,
-      position: [0, 0, 0] as Point3,
-      rotation: [0, 0, turn] as Point3,
-    }
-    const stop = placedStop(trial)
-    if (!stop) continue
-    const target = [0, 1].map((axis) =>
-      sideOf(stock, { axis: axis as 0 | 1, facing: stop.inside[axis] })
-    )
-    const z = surface - stop.corner[2]
-    if (Math.abs(turn - instance.rotation[2]) < SAME || !fallback) {
-      const placement = placed(
-        [target[0] - stop.corner[0], target[1] - stop.corner[1], z],
-        turn
-      )
-      if (!blocked(instance, placement, obstacles)) fallback = placement
-    }
-    const own = fixtureFastenings(trial).holes
-    const need = Math.min(2, own.length)
-    if (!need) continue
-    const seen = new Set<string>()
-    for (const hole of own)
-      for (const under of holes) {
-        if (under.fastener !== hole.fastener) continue
-        const shift = [0, 1].map(
-          (axis) => under.position[axis] - hole.position[axis]
-        )
-        const key = shift.map((value) => value.toFixed(2)).join(",")
-        if (seen.has(key)) continue
-        seen.add(key)
-        const fits = own.filter((point) =>
-          holeUnder(
-            {
-              ...point,
-              position: [
-                point.position[0] + shift[0],
-                point.position[1] + shift[1],
-                point.position[2],
-              ],
-            },
-            holes
-          )
-        ).length
-        if (fits < need) continue
-        const placement = placed([shift[0], shift[1], z], turn)
-        if (blocked(instance, placement, obstacles)) continue
-        const distance = Math.hypot(
-          stop.corner[0] + shift[0] - target[0],
-          stop.corner[1] + shift[1] - target[1]
-        )
-        if (
-          !best ||
-          distance < best.distance - SAME ||
-          (Math.abs(distance - best.distance) <= SAME && fits > best.fits)
-        )
-          best = { placement, distance, fits }
-      }
-  }
-  return best?.placement ?? fallback
-}
-
-/** Whether a fixture holds the stock down or stops it, so plates place it on the stock. */
+/** Whether a fixture holds the stock down, so plates place it on the stock as it follows it. */
 export const holdsStock = (instance: FixtureInstance) =>
-  placedHoldDown(instance) !== null || placedStop(instance) !== null
+  placedHoldDown(instance) !== null
+
+/**
+ * A plate's stops, such as the L-bracket, which stands in the bed's lower left corner and does
+ * not follow the stock: each enabled, unlocked one stood on the bed's surface when it comes
+ * onto the plate, is turned on or the bed under it changes; and the stock pushed into the corner
+ * of one that comes onto the plate or is turned on, or of the plate's when stock is given.
+ */
+function withStopsPlaced(before: Plate, plate: Plate): Plate {
+  const surfaceChanged =
+    surfaceKey(before.setup.fixtures) !== surfaceKey(plate.setup.fixtures)
+  const surface = surfaceTop(plate.setup)
+  const arrived = (instance: FixtureInstance) => {
+    const previous = before.setup.fixtures.find(
+      (item) => item.id === instance.id
+    )
+    return !previous?.enabled
+  }
+  const stockGiven = !before.setup.stock && plate.setup.stock !== null
+  const fixtures = plate.setup.fixtures.map((instance) => {
+    if (!instance.enabled || isLocked(instance)) return instance
+    const stop = placedStop(instance)
+    if (!stop) return instance
+    if (!arrived(instance) && !surfaceChanged) return instance
+    const rise = surface - stop.corner[2]
+    if (Math.abs(rise) <= CONTACT) return instance
+    const [x, y, z] = instance.position
+    return { ...instance, position: [x, y, z + rise] as Point3 }
+  })
+  const pushInto = fixtures.find(
+    (instance) =>
+      instance.enabled &&
+      !isLocked(instance) &&
+      placedStop(instance) !== null &&
+      (stockGiven || arrived(instance))
+  )
+  let setup = fixtures.some(
+    (instance, index) => instance !== plate.setup.fixtures[index]
+  )
+    ? { ...plate.setup, fixtures }
+    : plate.setup
+  const stock = stockBox(setup)
+  const stop = pushInto ? placedStop(pushInto) : null
+  if (stock && stop) {
+    const delta: Point3 = [0, 0, 0]
+    for (const axis of [0, 1] as const) {
+      const side = stop.inside[axis] === 1 ? stock.min : stock.max
+      delta[axis] = stop.corner[axis] - side[axis]
+    }
+    if (delta.some((value) => Math.abs(value) > CONTACT)) {
+      const moved = moveSetupItem(setup, { kind: "stock" }, delta)
+      if (moved.ok) setup = moved.value
+    }
+  }
+  return setup === plate.setup ? plate : { ...plate, setup }
+}
 
 const sameBox = (a: BedBox | null, b: BedBox | null) =>
   a === b ||
@@ -637,9 +613,10 @@ const surfaceKey = (fixtures: readonly FixtureInstance[]) =>
  */
 export function withStockHolders(
   before: Plate | undefined,
-  plate: Plate
+  given: Plate
 ): Plate {
-  if (!before) return plate
+  if (!before) return given
+  const plate = withStopsPlaced(before, given)
   const stock = stockBox(plate.setup)
   const previousStock = stockBox(before.setup)
   // A bed or wasteboard put on, taken off or moved changes what they stand on, as the stock
@@ -679,10 +656,7 @@ export function withStockHolders(
       })
     : []
   if (stock && pending.length) {
-    const order = [
-      ...pending.filter((instance) => placedStop(instance)),
-      ...pending.filter((instance) => !placedStop(instance)),
-    ]
+    const order = pending
     const waiting = new Set(order.map((instance) => instance.id))
     for (const instance of order) {
       waiting.delete(instance.id)
@@ -699,16 +673,14 @@ export function withStockHolders(
       const others = fixtures.filter(
         (item) => item.id !== instance.id && !waiting.has(item.id)
       )
-      const placement = placedStop(instance)
-        ? stopPlacement(plate.setup, instance, stock, obstacles)
-        : holdDownPlacement(
-            { ...plate.setup, fixtures },
-            instance,
-            stock,
-            obstacles,
-            others,
-            heldBefore
-          )
+      const placement = holdDownPlacement(
+        { ...plate.setup, fixtures },
+        instance,
+        stock,
+        obstacles,
+        others,
+        heldBefore
+      )
       if (!placement || samePlacement(placement, instance)) continue
       fixtures = fixtures.map((item) =>
         item.id === instance.id ? { ...item, ...placement } : item
@@ -718,5 +690,6 @@ export function withStockHolders(
   const changed = fixtures.some(
     (instance, index) => instance !== plate.setup.fixtures[index]
   )
-  return changed ? { ...plate, setup: { ...plate.setup, fixtures } } : plate
+  if (changed) return { ...plate, setup: { ...plate.setup, fixtures } }
+  return plate.setup === given.setup ? given : plate
 }
