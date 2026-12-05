@@ -125,6 +125,13 @@ export function fixtureModelSolids(
   })
 }
 
+/** Whether a fixture model stands in other fixtures' holes: its bundled fixture's (`fitsInHoles`). */
+export function fixtureModelFitsInHoles(model: FixtureModel) {
+  const fixture =
+    model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  return fixture?.fitsInHoles ?? false
+}
+
 /**
  * How shiny a fixture model is drawn: the finish of the fixture whose bundled model it draws;
  * null for other models, which are drawn as their kind is.

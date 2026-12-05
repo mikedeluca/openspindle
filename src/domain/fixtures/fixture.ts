@@ -47,6 +47,12 @@ export abstract class Fixture {
     return null
   }
 
+  /**
+   * Whether it stands in other fixtures' holes, as a dowel pin does in the bed's and a
+   * bracket's: their boxes do not show their holes, so it is not taken to overlap them.
+   */
+  readonly fitsInHoles: boolean = false
+
   /** The definition a profile holds for it. */
   definition(): FixtureDefinition {
     return {
