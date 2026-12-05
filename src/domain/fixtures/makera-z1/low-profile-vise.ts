@@ -256,6 +256,7 @@ function jawFaces(
   const top = foot + JAW_TOP - BODY[2]
   const step = foot + FACE_TOP - BODY[2]
   return {
+    holds: "sides",
     axis: 0,
     facing,
     closes,

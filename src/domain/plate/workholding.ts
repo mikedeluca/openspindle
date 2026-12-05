@@ -24,8 +24,16 @@ export function stockBox(
   }
 }
 
-/** A clamping face on the bed: its foot and head, the bottom and top of the face. */
-export type BedFace = { readonly foot: Point3; readonly head: Point3 }
+/**
+ * A clamping face on the bed: its foot and head, opposite corners of the face (bottom and top);
+ * for a clamp that holds the stock's end, both are where its seat meets the rotation axis, and
+ * `depth` is how far its jaws hold the stock along the axis.
+ */
+export type BedFace = {
+  readonly foot: Point3
+  readonly head: Point3
+  readonly depth?: number
+}
 
 /**
  * How a fixture clamps on the bed: its clamping faces (lowest first), the bed axis they look
@@ -33,6 +41,7 @@ export type BedFace = { readonly foot: Point3; readonly head: Point3 }
  * Null for a fixture that does not clamp, or is turned so its faces do not look along X or Y.
  */
 export type BedClamp = {
+  readonly holds: "sides" | "end"
   readonly faces: readonly BedFace[]
   readonly axis: 0 | 1
   readonly facing: 1 | -1
@@ -44,9 +53,10 @@ export function bedClamp(instance: FixtureInstance): BedClamp | null {
   const { model } = instance.definition
   const clamping = model ? fixtureModelClamping(model) : null
   if (!clamping) return null
-  const faces = clamping.faces.map(({ foot, head }) => ({
+  const faces = clamping.faces.map(({ foot, head, depth }) => ({
     foot: fixturePointOnBed(instance, foot),
     head: fixturePointOnBed(instance, head),
+    ...(depth === undefined ? {} : { depth }),
   }))
   const ahead = fixturePointOnBed(
     instance,
@@ -61,6 +71,7 @@ export function bedClamp(instance: FixtureInstance): BedClamp | null {
   const solids = placedSolids(instance, "")
   if (axis === undefined || !solids.length) return null
   return {
+    holds: clamping.holds,
     faces,
     axis,
     facing: look[axis] > 0 ? 1 : -1,
@@ -91,8 +102,18 @@ export function inFront(clamp: BedClamp, stock: BedBox) {
   )
 }
 
-/** The face stock standing at its bottom meets: the highest face whose foot is at or under it. */
+/**
+ * The face the stock meets: for a clamp holding its sides, the highest face whose foot is at or
+ * under its bottom; for one holding its end, the seat nearest its end.
+ */
 export function contactFace(clamp: BedClamp, stock: BedBox): BedFace {
+  if (clamp.holds === "end") {
+    const end = facedSide(clamp, stock)
+    const distance = (face: BedFace) => Math.abs(face.foot[clamp.axis] - end)
+    return clamp.faces.reduce((best, face) =>
+      distance(face) < distance(best) ? face : best
+    )
+  }
   return clamp.faces.reduce(
     (best, face) =>
       face.foot[2] <= stock.min[2] + CONTACT && face.foot[2] >= best.foot[2]

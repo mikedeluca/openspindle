@@ -163,6 +163,31 @@ function gapArea(clamp: BedClamp, stock: BedBox, gap: number): Area {
 
 type Engaged = { readonly name: string; readonly clamp: BedClamp }
 
+/** How to bring a clamp the stock does not touch onto it. */
+function touchAdvice(name: string, clamp: BedClamp) {
+  if (clamp.closes)
+    return `Close ${name} on the stock: turn on its Close on stock.`
+  if (clamp.holds === "end")
+    return `Seat the stock's end in ${name}: place it on a jaw seat (Stock, Place on fixture point).`
+  return `Move the stock against ${name}.`
+}
+
+/** How far a clamp's jaws hold the stock along the axis from the seat it meets; 0 for a centre. */
+function endGrip(clamp: BedClamp, stock: BedBox) {
+  const face = contactFace(clamp, stock)
+  const { axis, facing } = clamp
+  const seat = face.foot[axis]
+  const reach = seat + facing * (face.depth ?? 0)
+  const [low, high] = [Math.min(seat, reach), Math.max(seat, reach)]
+  return {
+    from: low,
+    grip: Math.max(
+      0,
+      Math.min(high, stock.max[axis]) - Math.max(low, stock.min[axis])
+    ),
+  }
+}
+
 /** Each clamp the stock stands in front of touches it, and one faces each of its sides. */
 function touchFindings(
   engaged: readonly Engaged[],
@@ -174,21 +199,21 @@ function touchFindings(
     return [
       {
         rule: jawsTouchStock,
-        message: `${name} is ${mm(gap)} mm from the stock.`,
-        suggestion: clamp.closes
-          ? `Close ${name} on the stock: turn on its Close on stock.`
-          : `Move the stock against ${name}.`,
+        message: `${name} is ${mm(gap)} mm from the stock${clamp.holds === "end" ? "'s end" : ""}.`,
+        suggestion: touchAdvice(name, clamp),
         place: gapArea(clamp, stock, gap),
         lines: [],
       },
     ]
   })
-  const [first] = engaged
-  const opposed = engaged.some(
+  // A chuck holds the stock by itself; a vise's jaws hold it between them.
+  const sides = engaged.filter(({ clamp }) => clamp.holds === "sides")
+  const first = sides.at(0)
+  const opposed = sides.some(
     ({ clamp }) =>
-      clamp.axis === first.clamp.axis && clamp.facing !== first.clamp.facing
+      clamp.axis === first?.clamp.axis && clamp.facing !== first.clamp.facing
   )
-  if (!opposed) {
+  if (first && !opposed) {
     const { axis, facing } = first.clamp
     const min = [...stock.min] as Point3
     const max = [...stock.max] as Point3
@@ -206,13 +231,66 @@ function touchFindings(
   return findings
 }
 
-/** The least of the stock's height a clamp holds, against the rule's limit and share. */
+/** How much of the stock the clamps hold, against the rule's depth and share. */
 function gripFindings(
   engaged: readonly Engaged[],
   stock: BedBox,
   settings: RuleSettings
 ): WorkholdingFinding[] {
   const { depth, share } = ruleParameters(gripDepth, settings[gripDepth.id])
+  return [
+    ...sideGripFindings(
+      engaged.filter(({ clamp }) => clamp.holds === "sides"),
+      stock,
+      depth,
+      share
+    ),
+    ...endGripFindings(
+      engaged.filter(
+        ({ clamp }) =>
+          clamp.holds === "end" && (contactFace(clamp, stock).depth ?? 0) > 0
+      ),
+      stock,
+      depth
+    ),
+  ]
+}
+
+/** A chuck's jaws hold at least the rule's depth of the stock's end along the axis. */
+function endGripFindings(
+  engaged: readonly Engaged[],
+  stock: BedBox,
+  depth: number
+): WorkholdingFinding[] {
+  return engaged.flatMap(({ name, clamp }) => {
+    const { from, grip } = endGrip(clamp, stock)
+    if (grip >= depth - CONTACT) return []
+    const { axis } = clamp
+    const min = [...stock.min] as Point3
+    const max = [...stock.max] as Point3
+    min[axis] = from
+    max[axis] = from + Math.max(grip, CONTACT)
+    return [
+      {
+        rule: gripDepth,
+        message: `${name} holds ${mm(grip)} mm of the stock's end in its jaws; it should hold at least ${mm(depth)} mm.`,
+        suggestion:
+          "Seat the stock's end deeper in the jaws, on a step that holds more of it, or with the jaws as they ship.",
+        place: area(min, max),
+        lines: [],
+      },
+    ]
+  })
+}
+
+/** A vise's jaws hold at least the rule's depth and share of the stock's height. */
+function sideGripFindings(
+  engaged: readonly Engaged[],
+  stock: BedBox,
+  depth: number,
+  share: number
+): WorkholdingFinding[] {
+  if (!engaged.length) return []
   const height = stock.max[2] - stock.min[2]
   const need = Math.max(depth, (height * share) / 100)
   const grips = engaged.map(({ name, clamp }) => {
@@ -245,6 +323,62 @@ function gripFindings(
 
 /** The stock's middle against the jaws' middle, along their width. */
 function centredFindings(
+  engaged: readonly Engaged[],
+  stock: BedBox,
+  settings: RuleSettings
+): WorkholdingFinding[] {
+  const sides = engaged.filter(({ clamp }) => clamp.holds === "sides")
+  const ends = engaged.filter(({ clamp }) => clamp.holds === "end")
+  return [
+    ...(sides.length ? sideCentredFindings(sides, stock, settings) : []),
+    ...axisFindings(ends, stock),
+  ]
+}
+
+/** How far stock held by its end may be off the rotation axis, mm: placed on a seat, it is on it. */
+const AXIS_TOLERANCE = 0.1
+
+/** Stock held by its end is centred on the rotation axis. */
+function axisFindings(
+  engaged: readonly Engaged[],
+  stock: BedBox
+): WorkholdingFinding[] {
+  const first = engaged.at(0)
+  if (!first) return []
+  const { axis } = first.clamp
+  const point = contactFace(first.clamp, stock).foot
+  const middle = stock.min.map(
+    (value, index) => (value + stock.max[index]) / 2
+  ) as Point3
+  const off = Math.hypot(
+    ...[0, 1, 2]
+      .filter((index) => index !== axis)
+      .map((index) => middle[index] - point[index])
+  )
+  if (off <= AXIS_TOLERANCE) return []
+  const min = [...middle] as Point3
+  const max = [...middle] as Point3
+  for (let index = 0; index < 3; index++) {
+    if (index === axis) continue
+    min[index] = Math.min(middle[index], point[index])
+    max[index] = Math.max(middle[index], point[index])
+  }
+  min[axis] = stock.min[axis]
+  max[axis] = stock.max[axis]
+  return [
+    {
+      rule: stockCentred,
+      message: `The stock's middle is ${mm(off)} mm off ${first.name}'s rotation axis.`,
+      suggestion:
+        "Place the stock on a jaw seat (Stock, Place on fixture point), which centres its end on the axis.",
+      place: area(min, max),
+      lines: [],
+    },
+  ]
+}
+
+/** The stock's middle against a vise's jaws' middle, along their width. */
+function sideCentredFindings(
   engaged: readonly Engaged[],
   stock: BedBox,
   settings: RuleSettings
@@ -287,6 +421,7 @@ function jawClearanceFindings(
 ): WorkholdingFinding[] {
   const { limit } = ruleSetting(cutAboveJaws, settings)
   return engaged.flatMap(({ name, clamp }) => {
+    if (clamp.holds === "end") return []
     const { axis, facing } = clamp
     const across = 1 - axis
     const face = contactFace(clamp, stock)

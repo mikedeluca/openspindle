@@ -16,7 +16,7 @@ import type {
 import { boxMountPoints } from "@/domain/fixtures/mount-points"
 import type { Point3 } from "@/domain/primitives"
 import type { MountPoint } from "@/domain/fixtures/mount-points"
-import type { Fixture } from "./fixture"
+import type { Clamping, Fixture } from "./fixture"
 import type { FixtureKit } from "./fixture-kit"
 import { MakeraZ1 } from "./makera-z1/makera-z1"
 
@@ -130,7 +130,12 @@ export function fixtureModelSolids(
  * A clamping face in a fixture model's frame: opposite corners of it, its foot at one end of its
  * bottom and its head at the other end of its top.
  */
-export type ClampFace = { readonly foot: Point3; readonly head: Point3 }
+export type ClampFace = {
+  readonly foot: Point3
+  readonly head: Point3
+  /** How far a chuck's jaws hold the stock along the axis from its seat. */
+  readonly depth?: number
+}
 
 /**
  * How a fixture model clamps the stock, in its frame: its clamping faces (lowest first), the way
@@ -142,6 +147,7 @@ export function fixtureModelClamping(model: FixtureModel): {
   readonly faces: readonly ClampFace[]
   readonly look: Point3
   readonly closes: boolean
+  readonly holds: Clamping["holds"]
 } | null {
   const fixture =
     model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
@@ -165,14 +171,16 @@ export function fixtureModelClamping(model: FixtureModel): {
   const [ahead, ...ends] = inModelFrame(points, fixture.model, model).map(
     (point) => point.position
   )
-  const faces = clamping.faces.map((_, index) => ({
+  const faces = clamping.faces.map(({ depth }, index) => ({
     foot: ends[index * 2],
     head: ends[index * 2 + 1],
+    ...(depth === undefined ? {} : { depth }),
   }))
   return {
     faces,
     look: ahead.map((value, axis) => value - faces[0].foot[axis]) as Point3,
     closes: clamping.closes,
+    holds: clamping.holds,
   }
 }
 

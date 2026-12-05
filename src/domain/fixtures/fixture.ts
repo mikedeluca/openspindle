@@ -10,12 +10,22 @@ import type { Finish } from "./machine-bed"
 
 /**
  * How a fixture clamps the stock (`Fixture.clamping`): its clamping faces, each at `at` along
- * `axis` of its frame (0 X, 1 Y), from `from` to `to` up its Z, all looking the way `facing`
- * says along that axis and spanning `span` across it. Stock meets the highest face it stands at, such as a stepped jaw's
- * set-back top for stock on its step. `closes`: it moves onto the stock, as a vise's movable jaw
- * does (plate/closing-fixtures.ts); a fixed jaw does not.
+ * `axis` of its frame (0 X, 1 Y), all looking the way `facing` says along that axis.
+ *
+ * - `holds: "sides"`, as a vise's jaws do: each face runs from `from` to `to` up its Z and spans
+ *   `span` across the axis. Stock meets the highest face it stands at, such as a stepped jaw's
+ *   set-back top for stock on its step.
+ * - `holds: "end"`, as a 4th axis's chuck and tailstock do: the stock turns about a rotation axis
+ *   along `axis`, at `span[0]` across it and `from` up (`to` and `span[1]` the same). Each face is
+ *   a seat the stock's end stands against, a chuck's jaws holding it `depth` along the axis from
+ *   there (none for a tailstock's centre); stock meets the seat nearest its end, such as one of
+ *   reversed jaws' steps.
+ *
+ * `closes`: it moves onto the stock, as a vise's movable jaw and a tailstock do
+ * (plate/closing-fixtures.ts); a fixed jaw and a chuck do not.
  */
 export type Clamping = {
+  readonly holds: "sides" | "end"
   readonly axis: 0 | 1
   readonly facing: 1 | -1
   readonly closes: boolean
@@ -24,6 +34,7 @@ export type Clamping = {
     readonly at: number
     readonly from: number
     readonly to: number
+    readonly depth?: number
   }[]
 }
 

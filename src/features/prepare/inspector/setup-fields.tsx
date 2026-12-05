@@ -60,7 +60,7 @@ const isPoint = (value: readonly number[]): value is Point3 =>
   )
 
 const STOCK_ANCHOR_HINT =
-  "Where the stock sits: its front-left bottom corner, in bed coordinates from Anchor 1 or relative to another stored anchor. Place on fixture point puts that corner on a fixture's point, such as a vise jaw's face or step; the work origin moves with the stock."
+  "Where the stock sits: its front-left bottom corner, in bed coordinates from Anchor 1 or relative to another stored anchor. Place on fixture point puts that corner on a fixture's point, such as a vise jaw's face or step, or the middle of the stock's left end on a 4th axis's jaw seat, centred on its axis; the work origin moves with the stock."
 
 const WORK_ORIGIN_HINT =
   "The plate's NC zero, which every operation machines from. Run sets its X and Y once the plate's anchors are read from its device; until then, set the physical work zero on Device. On Machine Origin, Run leaves X and Y where the machine keeps them. Read device puts its X and Y where the connected device keeps its work zero."
@@ -81,6 +81,7 @@ function fixturePoints(setup: PlateSetup) {
             value: `${item.key}/${point.id}`,
             label: `${item.name} · ${point.name}`,
             position: point.position,
+            centresStock: point.centresStock === true,
           }))
       : []
   )
@@ -122,8 +123,17 @@ export function StockPlacementFields({
           disabled={placeDisabled}
           onValueChange={(value) => {
             const point = points.find((item) => item.value === value)
-            if (!point) return
-            const delta = point.position.map(
+            if (!point || !setup.stock) return
+            const { depth, height } = setup.stock
+            // A seat on a rotation axis takes the middle of the stock's left end.
+            const corner = point.centresStock
+              ? [
+                  point.position[0],
+                  point.position[1] - depth / 2,
+                  point.position[2] - height / 2,
+                ]
+              : point.position
+            const delta = corner.map(
               (coordinate, axis) => coordinate - setup.stockAnchor[axis]
             ) as Point3
             const moved = moveSetupItem(setup, { kind: "stock" }, delta)
