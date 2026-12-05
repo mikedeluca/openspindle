@@ -613,11 +613,24 @@ function obstaclesFor(
   ]
 }
 
+/** The beds and wasteboards a plate's fixtures stand on, and where. */
+const surfaceKey = (fixtures: readonly FixtureInstance[]) =>
+  JSON.stringify(
+    fixtures
+      .filter(
+        ({ enabled, definition }) =>
+          enabled &&
+          (isBedKind(definition.kind) || definition.kind === "wasteboard")
+      )
+      .map(({ id, position, rotation }) => [id, position, rotation])
+  )
+
 /**
  * A plate whose fixtures that hold the stock down or stop it, such as top clamps and an
  * L-bracket, are placed on the stock (`holdDownPlacement`, `stopPlacement`): each enabled,
  * unlocked one that follows the stock (`followsStock`, on unless turned off) when it comes onto
- * the plate, is turned on, starts following again, or the stock moves or changes size. Stops
+ * the plate, is turned on, starts following again, or the stock moves or changes size, or the bed
+ * or wasteboard under them changes. Stops
  * are placed first, then the rest one after another, each clear of those placed before it.
  * Moving one by hand, where the stock stays, turns its following off. A plate a command brings
  * in (`before` absent) keeps its fixtures where they are. An unchanged plate keeps its identity.
@@ -629,7 +642,11 @@ export function withStockHolders(
   if (!before) return plate
   const stock = stockBox(plate.setup)
   const previousStock = stockBox(before.setup)
-  const stockStayed = sameBox(previousStock, stock)
+  // A bed or wasteboard put on, taken off or moved changes what they stand on, as the stock
+  // moving does.
+  const stockStayed =
+    sameBox(previousStock, stock) &&
+    surfaceKey(before.setup.fixtures) === surfaceKey(plate.setup.fixtures)
   const previousOf = (instance: FixtureInstance) =>
     before.setup.fixtures.find((item) => item.id === instance.id)
   let fixtures = plate.setup.fixtures.map((instance) => {
