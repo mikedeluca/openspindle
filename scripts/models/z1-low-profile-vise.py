@@ -14,6 +14,8 @@ cross-sections, and its holes are placed where the Z1 bed's own holes are (z1-be
 4 mm dowel pins in the bed's outermost dowel holes, Y −7 from the bed's centre, and six M5
 screws in the holes at X −95.5, −8 and 95.5, Y −18 and −85. The bed's holes decide where the
 vise's holes are, so a vise the bed takes is placed right however its other dimensions err.
+Checked with calipers on a vise: the body 15.07 high (15.08 here), the jaw plates 20.00 and
+19.97 (20), the movable jaw's block 14.41 (14.37); the body's screw heads sit below its top.
 
 Millimetres, Z up. The vise's frame has its origin at the body's front-left bottom corner: X
 along the body, the fixed jaw at the left (X 0) and its clamping face looking +X; Y from front to
@@ -55,7 +57,8 @@ TO_BED = (-112.75, -102.96)
 SCREWS = [(x - TO_BED[0], y - TO_BED[1]) for x in (-95.5, -8, 95.5) for y in (-85, -18)]
 PINS = [(x - TO_BED[0], -7 - TO_BED[1]) for x in (-95.5, 95.5)]
 SCREW_HOLE = 5.5
-SCREW_COUNTERBORE = (10.0, 2.0)
+# The M5 cap screws' heads sit below the ridge's top, so the movable jaw slides over them.
+SCREW_COUNTERBORE = (9.5, 5.5)
 PIN_HOLE = (4.0, 8.0)
 
 # ---------------------------------------------------------------------------------------------
@@ -76,7 +79,8 @@ MOVABLE_BLOCK = 24.95
 NUT_BLOCK = 19.68
 NUT_GAP = 2.4  # between the movable jaw's block and the nut block behind it
 GUIDE_RODS = {"diameter": 6.0, "offset": 43.6, "height": 4.97, "into_block": 6.0, "into_nut": 14.9}
-LEAD_SCREW = {"thread": 5.0, "height": 5.87, "into_block": 7.97, "collar": (8.35, 1.0), "knob": (8.5, 1.45), "tab": (4.0, 2.5)}
+# The lead screw is an M5 cap screw through the nut block into the movable jaw's block.
+LEAD_SCREW = {"height": 5.87, "into_block": 7.97}
 
 
 def prism(points, length, x=0.0):
@@ -234,17 +238,8 @@ def movable_jaw():
     nut_back = nut_x + NUT_BLOCK
     block = tapped(block, centre, "X", block_back - l["into_block"], block_back + 1)
     nut = nut.cut(cylinder(5.5, nut_x - 1, nut_back + 1, centre, "X"))
-    screw = cylinder(l["thread"], block_back - l["into_block"], nut_back, centre, "X")
-    collar_d, collar_l = l["collar"]
-    screw = screw.union(cylinder(collar_d, nut_back, nut_back + collar_l, centre, "X"))
-    knob_d, knob_l = l["knob"]
-    knob_x = nut_back + collar_l
-    screw = screw.union(cylinder(knob_d, knob_x, knob_x + knob_l, centre, "X"))
-    tab_w, tab_l = l["tab"]
-    tab = cylinder(knob_d, knob_x + knob_l, knob_x + knob_l + tab_l, centre, "X").intersect(
-        box(knob_x, knob_x + knob_l + tab_l + 1, -tab_w / 2, tab_w / 2, -50, 50)
-    )
-    screw = screw.union(tab)
+    shank = nut_back - (block_back - l["into_block"])
+    screw = cap_screw((nut_back + CAP_SCREW["height"], 0, l["height"]), "X", 1, shank)
     parts = [plate, block, nut, *rods, screw, *plate_screws, *block_screws, *nut_screws]
     jaw = parts[0]
     for part in parts[1:]:

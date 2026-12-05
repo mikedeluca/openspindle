@@ -36,7 +36,7 @@ const MODELS = [
   {
     name: "makera-z1-low-profile-vise-jaw",
     title: "Makera Z1 Low-Profile Vise movable jaw",
-    expected: { min: [0, -50.12, -3], max: [63.98, 50.12, 20] },
+    expected: { min: [0, -50.12, -3], max: [64.03, 50.12, 20] },
   },
 ]
 

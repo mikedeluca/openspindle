@@ -127,7 +127,7 @@ export class Z1LowProfileViseJaw extends Fixture {
       kind: "bundled",
       url: "/models/makera-z1-low-profile-vise-jaw.glb",
     },
-    bounds: { min: [0, -JAW_WIDTH / 2, -3], max: [63.98, JAW_WIDTH / 2, 20] },
+    bounds: { min: [0, -JAW_WIDTH / 2, -3], max: [64.03, JAW_WIDTH / 2, 20] },
     offset: [0, 0, 0],
   }
   readonly mountPoints: readonly MountPoint[] = jawFacePoints(
@@ -149,8 +149,8 @@ export class Z1LowProfileViseJaw extends Fixture {
       },
       { min: [12, -side, 0], max: [36.95, side, 11.37] },
       { min: [39.35, -side, 0], max: [59.03, side, 11.37] },
-      // The lead screw's knob.
-      { min: [59.03, -4.25, 1.62], max: [63.98, 4.25, 10.12] },
+      // The lead screw's head.
+      { min: [59.03, -4.25, 1.62], max: [64.03, 4.25, 10.12] },
     ]
   }
 }
