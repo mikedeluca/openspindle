@@ -134,6 +134,36 @@ export const movesClearFixtures = setupRule({
   }),
 })
 
+/**
+ * Stock on a 4th axis sweeps a circle about its rotation axis as it turns, as far as its
+ * furthest edge: nothing that stays still, the module's base and rail, another fixture or the
+ * bed, may be within it along the stock's length.
+ */
+export const stockSwingsClear = setupRule({
+  id: "rotary-swing",
+  label: "Stock turns clear",
+  description:
+    "Stock on a 4th axis must clear the module's base, the bed and other fixtures as it turns.",
+  severity: "error",
+  explain: () => ({
+    problem: "hits something as it turns",
+    advice: "Use smaller stock, or move what it hits.",
+  }),
+})
+
+/** A program that turns the rotary axis (A) needs a 4th axis on the plate, along X. */
+export const rotaryAxisPresent = setupRule({
+  id: "rotary-axis",
+  label: "4th axis for A moves",
+  description:
+    "A program that turns the rotary axis (A) needs a 4th axis module on the plate, its axis along X.",
+  severity: "error",
+  explain: () => ({
+    problem: "turns the rotary axis without a 4th axis",
+    advice: "Add the 4th axis module, or export the program without A moves.",
+  }),
+})
+
 /** The rules a plate's setup is checked against, whatever its machine. */
 export const SETUP_RULES: readonly StageRule<"move">[] = [
   setupOverlap,
@@ -143,4 +173,6 @@ export const SETUP_RULES: readonly StageRule<"move">[] = [
   stockCentred,
   cutAboveJaws,
   movesClearFixtures,
+  stockSwingsClear,
+  rotaryAxisPresent,
 ]

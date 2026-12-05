@@ -1,6 +1,9 @@
 import { readNcBlock, ruleSetting, runRules } from "@/machine/contract"
 import type { RuleSettings } from "@/machine/contract"
 import { parseGCode } from "@/domain/nc/gcode"
+import { inStockFrame, turnsRotary } from "@/domain/nc/rotary"
+import type { RotaryAxis } from "@/domain/nc/rotary"
+import { workRotaryAxis } from "@/domain/plate/workholding"
 import { firmwareSetup } from "../firmware/firmware-setup"
 import type { GCodeSegment, Point3 } from "@/domain/nc/gcode"
 import { linesText, programLines } from "@/domain/nc/program-lines"
@@ -317,6 +320,78 @@ function lowestOver(
   return Math.min(z(from), z(to))
 }
 
+/** The stock's section across the rotation axis, turned by `degrees`: its corners in Y and Z. */
+function turnedSection(
+  region: Region,
+  bottom: number,
+  degrees: number,
+  axis: RotaryAxis
+) {
+  const radians = (degrees * Math.PI) / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  return [
+    [region.min[1], bottom],
+    [region.max[1], bottom],
+    [region.max[1], region.top],
+    [region.min[1], region.top],
+  ].map(([y, z]) => {
+    const dy = y - axis.y
+    const dz = z - axis.z
+    return [axis.y + dy * cos - dz * sin, axis.z + dy * sin + dz * cos] as const
+  })
+}
+
+/** The highest and lowest the turned section reaches between two Ys; null when it is not there. */
+function sectionSpan(
+  section: ReturnType<typeof turnedSection>,
+  low: number,
+  high: number
+): { top: number; bottom: number } | null {
+  const heights: number[] = []
+  section.forEach(([y, z], index) => {
+    if (y >= low && y <= high) heights.push(z)
+    const [y2, z2] = section[(index + 1) % section.length]
+    for (const at of [low, high]) {
+      if ((y - at) * (y2 - at) >= 0 || y === y2) continue
+      heights.push(z + ((z2 - z) * (at - y)) / (y2 - y))
+    }
+  })
+  if (!heights.length) return null
+  return { top: Math.max(...heights), bottom: Math.min(...heights) }
+}
+
+/**
+ * How deep a move on a 4th axis reaches into the stock at either end, each at its angle: from
+ * the turned stock's top over the tool, widened by its radius, and below its bottom there.
+ */
+function rotaryDepths(
+  start: Point3,
+  end: Point3,
+  angles: readonly [number, number],
+  region: Region,
+  axis: RotaryAxis,
+  margin: number
+): { over: boolean; depth: number; under: number } {
+  let over = false
+  let depth = -Infinity
+  let under = -Infinity
+  ;[start, end].forEach((point, index) => {
+    if (point[0] < region.min[0] - margin || point[0] > region.max[0] + margin)
+      return
+    const span = sectionSpan(
+      turnedSection(region, region.bottom ?? region.top, angles[index], axis),
+      point[1] - margin,
+      point[1] + margin
+    )
+    if (!span || point[2] >= span.top - EPSILON) return
+    over = true
+    depth = Math.max(depth, span.top - point[2])
+    under = Math.max(under, span.bottom - point[2])
+  })
+  return { over, depth, under }
+}
+
 /**
  * The moves of a plate's compiled program that reach below the region's top over its footprint,
  * widened by the tool's radius where its side reaches, as the move rules test them. Moves straight
@@ -326,7 +401,8 @@ function lowestOver(
 function* moveSubjects(
   compiled: CompiledPlate,
   region: Region,
-  radius: (tool: number) => number
+  radius: (tool: number) => number,
+  axis: RotaryAxis | null
 ): Generator<MoveSubject> {
   const { spans } = compiled
   let spanIndex = 0
@@ -356,14 +432,28 @@ function* moveSubjects(
       z0 = region.top + CLEARANCE
     }
     const travel = Math.hypot(x1 - x0, y1 - y0)
+    const turning = !!segment.a && segment.a[0] !== segment.a[1]
     // Straight up leaves through what the tool has cut: a retract cuts nothing.
-    if (travel < EPSILON && z1 > z0) continue
-    const lowest = lowestOver(
-      [x0, y0, z0],
-      segment.end,
-      region,
-      radius(segment.tool)
-    )
+    if (travel < EPSILON && z1 > z0 && !turning) continue
+    const reach = radius(segment.tool)
+    // On a 4th axis, the stock turns under the tool: depths are measured down from its turned
+    // surface, at both ends of the move (a few degrees apart at most).
+    const depths =
+      axis && segment.a && region.bottom !== null
+        ? rotaryDepths(
+            [x0, y0, z0],
+            segment.end,
+            segment.a,
+            region,
+            axis,
+            reach
+          )
+        : null
+    let lowest: number | null = null
+    if (depths) {
+      if (!depths.over) continue
+      lowest = region.top - depths.depth
+    } else lowest = lowestOver([x0, y0, z0], segment.end, region, reach)
     if (lowest === null || lowest >= region.top - EPSILON) continue
     yield {
       segment,
@@ -371,8 +461,12 @@ function* moveSubjects(
       cutting: cutting(segment),
       plungeRate:
         z1 < z0 ? (segment.feed * (z0 - z1)) / Math.hypot(travel, z1 - z0) : 0,
-      depth: region.top - lowest,
-      under: region.bottom === null ? null : region.bottom - lowest,
+      depth: depths ? depths.depth : region.top - lowest,
+      under: depths
+        ? depths.under
+        : region.bottom === null
+          ? null
+          : region.bottom - lowest,
     }
   }
 }
@@ -672,7 +766,15 @@ export function checkDesignRules(
       notes,
     }
   }
-  const region = stockRegion(plate, segments)
+  const rotary = workRotaryAxis(plate.setup)
+  if (turnsRotary(compiled.program) && !rotary)
+    notes.push(
+      "Moves that turn the 4th axis are checked as if the stock did not turn: the plate has no 4th axis along X."
+    )
+  const region = stockRegion(
+    plate,
+    rotary ? inStockFrame(compiled.program, rotary).segments : segments
+  )
   if (!region) {
     notes.push("No moves are checked: the plate has no stock and nothing cuts.")
     return {
@@ -690,7 +792,7 @@ export function checkDesignRules(
 
   const failures = runRules(
     rulesOf("move"),
-    moveSubjects(compiled, region, toolRadii(plate, library)),
+    moveSubjects(compiled, region, toolRadii(plate, library), rotary),
     {
       settings,
       group: (move) => move.operationId ?? "",

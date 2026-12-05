@@ -12,6 +12,7 @@ import {
   clampsStock,
   contactFace,
   plateClamps,
+  plateRotaryAxis,
   stockBox,
 } from "../plate/workholding"
 import type { BedBox, BedClamp, BedFace } from "../plate/workholding"
@@ -24,8 +25,10 @@ import {
   gripDepth,
   jawsTouchStock,
   movesClearFixtures,
+  rotaryAxisPresent,
   stockCentred,
   stockSupported,
+  stockSwingsClear,
 } from "./setup-rules"
 
 /** A way the plate's stock is held that breaks one of the workholding rules. */
@@ -509,6 +512,89 @@ function collisionFindings(
   })
 }
 
+/** The distance from a point to a rectangle, in Y and Z. */
+function distanceYZ(y: number, z: number, min: Point3, max: Point3) {
+  const dy = Math.max(min[1] - y, 0, y - max[1])
+  const dz = Math.max(min[2] - z, 0, z - max[2])
+  return Math.hypot(dy, dz)
+}
+
+/**
+ * Whether the stock, held on a 4th axis, clears what stays still as it turns: the circle its
+ * furthest edge sweeps along its length, against every solid there but those around the axis,
+ * which turn with it (the chuck) or hold it on the axis (the tailstock's centre).
+ */
+function swingFindings(plate: Plate, stock: BedBox): WorkholdingFinding[] {
+  const axis = plateRotaryAxis(plate.setup.fixtures)
+  if (!axis?.along) return []
+  const held = plateClamps(plate.setup.fixtures).some(
+    ({ clamp }) =>
+      clamp.holds === "end" && !clamp.closes && clampsStock(clamp, stock)
+  )
+  if (!held) return []
+  const swing = Math.max(
+    ...[stock.min[1], stock.max[1]].flatMap((y) =>
+      [stock.min[2], stock.max[2]].map((z) =>
+        Math.hypot(y - axis.y, z - axis.z)
+      )
+    )
+  )
+  return namedFixtures(plate.setup.fixtures).flatMap(({ instance, name }) => {
+    if (!instance.enabled) return []
+    let closest: { distance: number; min: Point3; max: Point3 } | null = null
+    for (const solid of placedSolids(instance, name)) {
+      if (solid.max[0] <= stock.min[0] + CONTACT) continue
+      if (solid.min[0] >= stock.max[0] - CONTACT) continue
+      const distance = distanceYZ(axis.y, axis.z, solid.min, solid.max)
+      if (distance === 0 || distance >= swing - CONTACT) continue
+      if (!closest || distance < closest.distance)
+        closest = { distance, min: solid.min, max: solid.max }
+    }
+    if (!closest) return []
+    return [
+      {
+        rule: stockSwingsClear,
+        message: `The stock's edge is ${mm(swing)} mm from the rotation axis, so it hits ${name}, ${mm(closest.distance)} mm from it, as it turns.`,
+        suggestion: `Use stock that reaches less than ${mm(closest.distance)} mm from the axis, or move ${name}.`,
+        place: area(
+          [stock.min[0], axis.y - swing, axis.z - swing],
+          [stock.max[0], axis.y + swing, axis.z + swing]
+        ),
+        lines: [],
+      },
+    ]
+  })
+}
+
+/** A program that turns the rotary axis without a 4th axis along X on the plate. */
+function rotaryFindings(
+  plate: Plate,
+  segments: readonly GCodeSegment[]
+): WorkholdingFinding[] {
+  const lines = [
+    ...new Set(
+      segments.filter((segment) => segment.a !== undefined).map((s) => s.line)
+    ),
+  ]
+  if (!lines.length) return []
+  const axis = plateRotaryAxis(plate.setup.fixtures)
+  if (axis?.along) return []
+  const message = axis
+    ? `Line ${lines[0]} turns the rotary axis (A), but ${axis.name} is turned so its axis does not run along X.`
+    : `Line ${lines[0]} turns the rotary axis (A), but the plate has no 4th axis.`
+  return [
+    {
+      rule: rotaryAxisPresent,
+      message,
+      suggestion: axis
+        ? `Turn ${axis.name} so its axis runs along X.`
+        : "Add the 4th axis module, or export the program without A moves.",
+      place: area([0, 0, 0], [0, 0, 0]),
+      lines,
+    },
+  ]
+}
+
 /**
  * How the plate's stock is held, against the workholding rules that are not ignored: it rests on
  * something; where it stands between clamps, such as a vise's jaws, they touch it from both
@@ -526,9 +612,12 @@ export function workholdingFindings(
   const findings: WorkholdingFinding[] = checks(movesClearFixtures)
     ? collisionFindings(plate, placed)
     : []
+  if (moves && checks(rotaryAxisPresent))
+    findings.push(...rotaryFindings(plate, moves.segments))
   const stock = stockBox(plate.setup)
   if (!stock) return findings
   if (checks(stockSupported)) findings.push(...supportFinding(plate, stock))
+  if (checks(stockSwingsClear)) findings.push(...swingFindings(plate, stock))
   const engaged = plateClamps(plate.setup.fixtures).filter(({ clamp }) =>
     clampsStock(clamp, stock)
   )

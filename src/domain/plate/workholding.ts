@@ -157,3 +157,37 @@ export function plateClamps(fixtures: readonly FixtureInstance[]) {
     return clamp ? [{ instance, name, clamp }] : []
   })
 }
+
+/**
+ * The 4th axis the plate's stock turns on, in bed coordinates: the first enabled fixture that
+ * holds the stock's end and does not close on it, a chuck, whose seat is on its rotation axis.
+ * `along` is false when it is turned so that axis does not run along X, as the machine's A
+ * turns about; null without one.
+ */
+export function plateRotaryAxis(fixtures: readonly FixtureInstance[]): {
+  readonly y: number
+  readonly z: number
+  readonly along: boolean
+  readonly name: string
+} | null {
+  for (const { instance, name } of namedFixtures(fixtures)) {
+    if (!instance.enabled) continue
+    const { model } = instance.definition
+    const clamping = model ? fixtureModelClamping(model) : null
+    if (!clamping || clamping.holds !== "end" || clamping.closes) continue
+    const clamp = bedClamp(instance)
+    if (!clamp) return { y: 0, z: 0, along: false, name }
+    const [, y, z] = clamp.faces[0].foot
+    return { y, z, along: clamp.axis === 0, name }
+  }
+  return null
+}
+
+/** The plate's 4th axis in its work coordinates, where it runs along X; null otherwise. */
+export function workRotaryAxis(
+  setup: Pick<PlateSetup, "fixtures" | "workOrigin">
+): { readonly y: number; readonly z: number } | null {
+  const axis = plateRotaryAxis(setup.fixtures)
+  if (!axis?.along) return null
+  return { y: axis.y - setup.workOrigin[1], z: axis.z - setup.workOrigin[2] }
+}
