@@ -34,7 +34,14 @@ const toNanometre = (value: number) => Number(value.toFixed(6)) + 0
 const SAME = 1e-6
 
 /** A hole on the bed, or in a fixture where it stands, and what goes through it. */
-export type BedHole = { readonly position: Point3; readonly fastener: string }
+export type BedHole = {
+  readonly position: Point3
+  readonly fastener: string
+  /** Its screw's head sits flush in it. */
+  readonly countersunk?: true
+  /** Its screw's head presses on the stock's top. */
+  readonly pressesStock?: true
+}
 
 /** A slot a screw goes through: the centres of its round ends. */
 export type BedSlot = {
@@ -157,13 +164,20 @@ export function fixtureFastenings(
             position: fixturePointOnBed(instance, point.position),
             fastener: point.fastener,
             slot: point.feature === "slot",
+            countersunk: point.countersunk === true,
+            pressesStock: point.pressesStock === true,
           },
         ]
       : []
   )
   const holes = points
     .filter((point) => !point.slot)
-    .map(({ position, fastener }) => ({ position, fastener }))
+    .map(({ position, fastener, countersunk, pressesStock }): BedHole => ({
+      position,
+      fastener,
+      ...(countersunk ? { countersunk: true } : {}),
+      ...(pressesStock ? { pressesStock: true } : {}),
+    }))
   const slotted = points.filter((point) => point.slot)
   const fasteners = [...new Set(slotted.map((point) => point.fastener))]
   const slots = fasteners.flatMap((fastener): BedSlot[] => {
@@ -709,12 +723,26 @@ export type ScrewHead = {
 /**
  * The heads of the screws that hold the plate's fixtures down, where the machine's kit gives
  * their size: one in a top clamp's slot, over the hole of the bed it is screwed into, on the
- * clamp's top; one in each of an L-bracket's holes over a hole of the bed, on its arms' top. A
- * slot or hole over none has no screw in it.
+ * clamp's top; one in each hole over a hole of the bed, on the fixture's top, but where it sits
+ * flush in a countersink, as in an L-bracket's, and on the stock's top where it presses on the
+ * stock, as in the thin L-bracket's notches. A slot or hole over none has no screw in it.
  */
 export function screwHeads(setup: PlateSetup): ScrewHead[] {
   const sizes = kitForSetup(setup).screwHeads
   const holes = surfaceHoles(setup)
+  const stock = stockBox(setup)
+  const surface = surfaceTop(setup)
+  // A head that presses on the stock rests on its top where the stock reaches under it, else
+  // on the bed, holding nothing.
+  const pressedTop = (at: readonly number[], radius: number) =>
+    stock &&
+    [0, 1].every(
+      (axis) =>
+        at[axis] + radius > stock.min[axis] + CONTACT &&
+        at[axis] - radius < stock.max[axis] - CONTACT
+    )
+      ? stock.max[2]
+      : surface
   return setup.fixtures.flatMap((instance) => {
     const { kind } = instance.definition
     if (!instance.enabled || isBedKind(kind) || kind === "wasteboard") return []
@@ -723,14 +751,18 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
     const top = Math.max(
       ...placedSolids(instance, "").map((solid) => solid.max[2])
     )
-    const head = (at: readonly number[], fastener: string): ScrewHead[] => {
+    const head = (
+      at: readonly number[],
+      fastener: string,
+      pressesStock = false
+    ): ScrewHead[] => {
       const size = sizes[fastener] as (typeof sizes)[string] | undefined
       if (!size) return []
       return [
         {
           fixtureId: instance.id,
           centre: [at[0], at[1]],
-          bottom: top,
+          bottom: pressesStock ? pressedTop(at, size.diameter / 2) : top,
           ...size,
         },
       ]
@@ -741,7 +773,9 @@ export function screwHeads(setup: PlateSetup): ScrewHead[] {
         return under ? head(under.position, slot.fastener) : []
       }),
       ...own.holes.flatMap((hole) =>
-        holeUnder(hole, holes) ? head(hole.position, hole.fastener) : []
+        !hole.countersunk && holeUnder(hole, holes)
+          ? head(hole.position, hole.fastener, hole.pressesStock)
+          : []
       ),
     ]
   })

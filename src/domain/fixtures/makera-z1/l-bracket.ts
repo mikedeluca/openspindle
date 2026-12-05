@@ -23,6 +23,16 @@ const SCREW_HOLES: readonly HoleXY[] = [
   [-18, -95.5],
 ]
 
+/**
+ * The thin bracket's two notches in its arms' inner edges, 11 mm across, over the MDF bed's M5
+ * holes 3 mm outside the stock's corner, in the brackets' frame: their screws' wafer heads reach
+ * 2 mm over the stock pushed into its corner and hold it down.
+ */
+const NOTCHES: readonly HoleXY[] = [
+  [45, 12],
+  [12, 45],
+]
+
 /** How long and how wide each arm is. */
 const ARM = { length: 100, width: 15 } as const
 
@@ -36,28 +46,42 @@ abstract class Z1LBracket extends Fixture {
   readonly color = MACHINED_ALUMINIUM.color
   override readonly finish = MACHINED_ALUMINIUM
   readonly defaultPosition: Point3 = [-15, -15, 0]
-  readonly mountPoints: readonly MountPoint[] = [
-    { id: "inner-corner", name: "Inner corner", position: [15, 15, 0] },
-    { id: "outer-corner", name: "Outer corner", position: [0, 0, 0] },
-    ...holePoints(
-      "dowel",
-      "Dowel hole",
-      DOWEL_HOLES,
-      0,
-      STEP_ORIGIN,
-      "hole",
-      Z1_FASTENERS.dowel
-    ),
-    ...holePoints(
-      "screw",
-      "Screw hole",
-      SCREW_HOLES,
-      0,
-      STEP_ORIGIN,
-      "hole",
-      Z1_FASTENERS.screw
-    ),
-  ]
+  get mountPoints(): readonly MountPoint[] {
+    return [
+      { id: "inner-corner", name: "Inner corner", position: [15, 15, 0] },
+      { id: "outer-corner", name: "Outer corner", position: [0, 0, 0] },
+      ...holePoints(
+        "dowel",
+        "Dowel hole",
+        DOWEL_HOLES,
+        0,
+        STEP_ORIGIN,
+        "hole",
+        Z1_FASTENERS.dowel
+      ),
+      // Its screws' wafer heads sit flush in their countersinks.
+      ...holePoints(
+        "screw",
+        "Screw hole",
+        SCREW_HOLES,
+        0,
+        STEP_ORIGIN,
+        "hole",
+        Z1_FASTENERS.screw
+      ).map((point): MountPoint => ({ ...point, countersunk: true })),
+      ...holePoints(
+        "notch",
+        "Notch",
+        this.notches,
+        0,
+        [0, 0],
+        "hole",
+        Z1_FASTENERS.screw
+      ).map((point): MountPoint => ({ ...point, pressesStock: true })),
+    ]
+  }
+  /** Its notches, whose screws hold the stock down, in its frame. */
+  protected readonly notches: readonly HoleXY[] = []
   /** Its bundled model. */
   protected abstract readonly modelUrl: string
   /** How tall its arms are, in millimetres. */
@@ -103,4 +127,5 @@ export class Z1LBracketThin extends Z1LBracket {
   readonly name = "L-bracket · thin"
   protected readonly modelUrl = "/models/makera-z1-bracket-thin.glb"
   protected readonly height = 5
+  protected override readonly notches = NOTCHES
 }

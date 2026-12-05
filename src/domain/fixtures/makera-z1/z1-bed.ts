@@ -66,11 +66,13 @@ const M5_HOLES: readonly HoleXY[] = [
 export const Z1_FASTENERS = { screw: "m5", dowel: "dowel-4" } as const
 
 /**
- * The head of the M5 socket head cap screw (ISO 4762) the top clamps and L-brackets are screwed
- * down with: 8.5 mm across and 5 mm tall, on top of what it holds.
+ * The head of the chrome M5 wafer head screw the top clamps and L-brackets are screwed down with
+ * (the vacuum table, vise and 4th axis take the same screw, in other lengths):
+ * broad and flat, about 10 mm across and 1.8 mm tall, on top of a top clamp; flush in an
+ * L-bracket's countersinks.
  */
 export const Z1_SCREW_HEADS = {
-  [Z1_FASTENERS.screw]: { diameter: 8.5, height: 5 },
+  [Z1_FASTENERS.screw]: { diameter: 10, height: 1.8 },
 } as const
 
 /** 4 mm dowel pin holes; the MDF bed has 5 mm holes over the same pins. */
