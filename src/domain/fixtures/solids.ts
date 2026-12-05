@@ -29,7 +29,7 @@ export function fixtureSolids(fixtures: readonly FixtureInstance[]): Solid[] {
 }
 
 /** A fixture's boxes where it stands, turned with it; none while it is off or has no model. */
-function placedSolids(instance: FixtureInstance, name: string): Solid[] {
+export function placedSolids(instance: FixtureInstance, name: string): Solid[] {
   const { model } = instance.definition
   if (!instance.enabled || !model) return []
   return fixtureModelSolids(model).map((box) => ({

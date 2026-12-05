@@ -3,6 +3,7 @@ import type { Point3 } from "@/domain/nc/gcode"
 import { holePoints } from "@/domain/fixtures/mount-points"
 import type { HoleXY, MountPoint } from "@/domain/fixtures/mount-points"
 import { Fixture } from "../fixture"
+import type { ClosesOnStock } from "../fixture"
 import { MACHINED_ALUMINIUM } from "./aluminium"
 
 /*
@@ -164,6 +165,11 @@ export class Z1LowProfileViseJaw extends Fixture {
   ]
   readonly model: FixtureModel
   readonly mountPoints: readonly MountPoint[]
+  /**
+   * Its clamping face, its origin, looks −X towards the fixed jaw; stock on a stepped plate's
+   * step meets its set-back top instead.
+   */
+  override readonly closesOnStock: ClosesOnStock
 
   constructor(readonly plates: JawPlates = "stepped") {
     super()
@@ -182,6 +188,16 @@ export class Z1LowProfileViseJaw extends Fixture {
       offset: [0, 0, 0],
     }
     this.mountPoints = jawFacePoints("face", "Jaw", 0, 0, 0, plates, -1)
+    this.closesOnStock = {
+      axis: 0,
+      facing: -1,
+      faces: [
+        { at: 0, from: 0 },
+        ...(plates === "stepped"
+          ? [{ at: STEP_SETBACK, from: FACE_TOP - BODY[2] }]
+          : []),
+      ],
+    }
   }
 
   override get solids(): readonly FixtureBounds[] {
