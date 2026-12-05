@@ -25,7 +25,7 @@ const SCREW_HOLES: readonly HoleXY[] = [
 
 /**
  * The thin bracket's two notches in its arms' inner edges, 11 mm across, over the MDF bed's M5
- * holes 3 mm outside the stock's corner, in the brackets' frame: their screws' wafer heads reach
+ * holes 3 mm outside the stock's corner, in the brackets' frame: their screws' low heads reach
  * 2 mm over the stock pushed into its corner and hold it down.
  */
 const NOTCHES: readonly HoleXY[] = [
@@ -59,7 +59,7 @@ abstract class Z1LBracket extends Fixture {
         "hole",
         Z1_FASTENERS.dowel
       ),
-      // Its screws' wafer heads sit flush in their countersinks.
+      // Its screws' low heads sit flush in their countersinks.
       ...holePoints(
         "screw",
         "Screw hole",

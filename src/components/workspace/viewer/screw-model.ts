@@ -2,11 +2,11 @@ import * as THREE from "three"
 import { SURFACE_FINISHES } from "@/domain/materials/surface-material"
 import type { ScrewHead } from "@/domain/plate/stock-holders"
 
-/** A wafer head screw's head, chrome, flat with a shallow dome, with its hex socket, where it stands. */
+/** A low profile hex screw's head, stainless steel, flat with a shallow dome, with its hex socket, where it stands. */
 export function screwHeadModel(head: ScrewHead): THREE.Group {
   const group = new THREE.Group()
   group.name = "Screw"
-  // The viewer's metal finish, as its fixtures are drawn, in chrome's bright grey.
+  // The viewer's metal finish, as its fixtures are drawn, in stainless steel's bright grey.
   const { metalness, roughness } = SURFACE_FINISHES.metal
   const steel = new THREE.MeshStandardMaterial({
     metalness,

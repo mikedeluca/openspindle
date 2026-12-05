@@ -66,13 +66,14 @@ const M5_HOLES: readonly HoleXY[] = [
 export const Z1_FASTENERS = { screw: "m5", dowel: "dowel-4" } as const
 
 /**
- * The head of the chrome M5 wafer head screw the top clamps and L-brackets are screwed down with
- * (the vacuum table, vise and 4th axis take the same screw, in other lengths):
- * broad and flat, about 10 mm across and 1.8 mm tall, on top of a top clamp; flush in an
- * L-bracket's countersinks.
+ * The head of Makera's stainless steel low profile hex screw, M5 × 20, 30 or 40 mm, which the top
+ * clamps and L-brackets are screwed down with (the vacuum table, vise and 4th axis take the same
+ * screw): measured from Makera's photo of the three lengths, about 9.4 mm across and 1.7 to 2.3 mm
+ * tall, so 10 mm across, which the thin L-bracket's 11 mm notches take, and 2 mm tall. It stands
+ * on a top clamp, flush in an L-bracket's countersinks.
  */
 export const Z1_SCREW_HEADS = {
-  [Z1_FASTENERS.screw]: { diameter: 10, height: 1.8 },
+  [Z1_FASTENERS.screw]: { diameter: 10, height: 2 },
 } as const
 
 /** 4 mm dowel pin holes; the MDF bed has 5 mm holes over the same pins. */
