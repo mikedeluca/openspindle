@@ -127,38 +127,52 @@ export function fixtureModelSolids(
 }
 
 /**
- * How a fixture model closes on the stock, in its frame: the foot of each clamping face, lowest
- * first, and the way the faces look, from its bundled fixture's `closesOnStock` (moved and
- * turned with the model when a definition gave it another origin or turned it); null if it
- * does not.
+ * A clamping face in a fixture model's frame: opposite corners of it, its foot at one end of its
+ * bottom and its head at the other end of its top.
  */
-export function fixtureModelClosesOnStock(
-  model: FixtureModel
-): { readonly faces: readonly Point3[]; readonly look: Point3 } | null {
+export type ClampFace = { readonly foot: Point3; readonly head: Point3 }
+
+/**
+ * How a fixture model clamps the stock, in its frame: its clamping faces (lowest first), the way
+ * they look, and whether it closes on the stock, from its bundled fixture's `clamping` (moved
+ * and turned with the model when a definition gave it another origin or turned it); null if it
+ * does not clamp.
+ */
+export function fixtureModelClamping(model: FixtureModel): {
+  readonly faces: readonly ClampFace[]
+  readonly look: Point3
+  readonly closes: boolean
+} | null {
   const fixture =
     model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
-  const closes = fixture?.closesOnStock
-  if (!fixture || !closes) return null
-  const pointAt = (at: number, from: number): Point3 => {
-    const point: Point3 = [0, 0, from]
-    point[closes.axis] = at
+  const clamping = fixture?.clamping
+  if (!fixture || !clamping) return null
+  const [low, high] = clamping.span
+  const pointAt = (at: number, across: number, z: number): Point3 => {
+    const point: Point3 = [0, 0, z]
+    point[clamping.axis] = at
+    point[1 - clamping.axis] = across
     return point
   }
-  const [first] = closes.faces
+  const [first] = clamping.faces
   const points = [
-    pointAt(first.at + closes.facing, first.from),
-    ...closes.faces.map(({ at, from }) => pointAt(at, from)),
-  ].map((position, index) => ({
-    id: `point-${index}`,
-    name: "Face",
-    position,
-  }))
-  const [ahead, ...faces] = inModelFrame(points, fixture.model, model).map(
+    pointAt(first.at + clamping.facing, low, first.from),
+    ...clamping.faces.flatMap(({ at, from, to }) => [
+      pointAt(at, low, from),
+      pointAt(at, high, to),
+    ]),
+  ].map((position, index) => ({ id: `point-${index}`, name: "Face", position }))
+  const [ahead, ...ends] = inModelFrame(points, fixture.model, model).map(
     (point) => point.position
   )
+  const faces = clamping.faces.map((_, index) => ({
+    foot: ends[index * 2],
+    head: ends[index * 2 + 1],
+  }))
   return {
     faces,
-    look: ahead.map((value, axis) => value - faces[0][axis]) as Point3,
+    look: ahead.map((value, axis) => value - faces[0].foot[axis]) as Point3,
+    closes: clamping.closes,
   }
 }
 

@@ -23,6 +23,7 @@ import { Z1VacuumBed, Z1VacuumBedMdf } from "./vacuum-bed"
 import { MAKERA_CAM } from "./makera-cam"
 import { Z1MdfBed, Z1_MDF_ENTRY_POCKETS } from "./mdf-bed"
 import { Z1MdfWasteboard } from "./mdf-wasteboard"
+import { Z1Parallel } from "./parallel"
 import { Z1_GLOSSARY } from "./nc-glossary"
 import { isZ1Park, readZ1Block, z1VacuumSwitch } from "./nc-grammar"
 import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
@@ -180,6 +181,7 @@ export class MakeraZ1 extends FixtureKit {
     { fixture: new Z1LowProfileViseJaw("flat"), addedIn: 7 },
     { fixture: new Z1VacuumBed(), addedIn: 8 },
     { fixture: new Z1VacuumBedMdf(), addedIn: 8 },
+    { fixture: new Z1Parallel(), addedIn: 9 },
   ]
   /**
    * Up to the clearance Makera configures (`coordinate.clearance_z`), which the firmware's tool

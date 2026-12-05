@@ -9,14 +9,22 @@ import type { MountPoint } from "@/domain/fixtures/mount-points"
 import type { Finish } from "./machine-bed"
 
 /**
- * Where a fixture's clamping faces are in its frame, and the way they look
- * (`Fixture.closesOnStock`): each at `at` along the axis, from `from` up its Z. Stock meets the
- * highest face it stands at, such as a stepped jaw's set-back top for stock on its step.
+ * How a fixture clamps the stock (`Fixture.clamping`): its clamping faces, each at `at` along
+ * `axis` of its frame (0 X, 1 Y), from `from` to `to` up its Z, all looking the way `facing`
+ * says along that axis and spanning `span` across it. Stock meets the highest face it stands at, such as a stepped jaw's
+ * set-back top for stock on its step. `closes`: it moves onto the stock, as a vise's movable jaw
+ * does (plate/closing-fixtures.ts); a fixed jaw does not.
  */
-export type ClosesOnStock = {
+export type Clamping = {
   readonly axis: 0 | 1
   readonly facing: 1 | -1
-  readonly faces: readonly { readonly at: number; readonly from: number }[]
+  readonly closes: boolean
+  readonly span: readonly [number, number]
+  readonly faces: readonly {
+    readonly at: number
+    readonly from: number
+    readonly to: number
+  }[]
 }
 
 /**
@@ -65,12 +73,11 @@ export abstract class Fixture {
   readonly fitsInHoles: boolean = false
 
   /**
-   * Whether it closes on the stock, as a vise's movable jaw does: its clamping faces, along
-   * `axis` of its frame (0 X, 1 Y), look the way `facing` says along that axis. A plate moves it
-   * along there until the face the stock stands at meets the stock's side it faces, while it
-   * follows the stock (plate/closing-fixtures.ts). Null: it does not.
+   * How it clamps the stock, as a vise's jaws do: its clamping faces, and whether it closes on
+   * the stock (`Clamping`). Plates keep a closing one on the stock while it follows it, and the
+   * workholding checks measure the stock's grip against the faces. Null: it does not clamp.
    */
-  readonly closesOnStock: ClosesOnStock | null = null
+  readonly clamping: Clamping | null = null
 
   /** The definition a profile holds for it. */
   definition(): FixtureDefinition {

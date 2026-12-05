@@ -34,7 +34,7 @@ import type { ModelId } from "@/domain/models/model"
 import type { Plate, PlateSetup } from "@/domain/plate/plate"
 import type { FixturePatch } from "@/domain/plate/plate-fixtures"
 import { setupItemKey } from "@/domain/plate/setup-items"
-import { fixtureModelClosesOnStock } from "@/domain/fixtures/catalog"
+import { fixtureModelClamping } from "@/domain/fixtures/catalog"
 import type { SetupItemRef } from "@/domain/plate/setup-items"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
 import { useModelLibrary } from "@/features/models/model-queries"
@@ -313,7 +313,7 @@ export function PlateFixturesPanel({ plate }: { plate: Plate }) {
                 onPlace={(patch) => update(instance.id, patch)}
               />
               {instance.definition.model &&
-                fixtureModelClosesOnStock(instance.definition.model) && (
+                fixtureModelClamping(instance.definition.model)?.closes && (
                   <Field orientation="horizontal" data-disabled={locked}>
                     <FieldLabel htmlFor={`${instance.id}-closes`}>
                       <Hint text={CLOSES_ON_STOCK_HINT}>Close on stock</Hint>

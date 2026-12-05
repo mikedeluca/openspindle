@@ -3,7 +3,7 @@ import type { Point3 } from "@/domain/nc/gcode"
 import { holePoints } from "@/domain/fixtures/mount-points"
 import type { HoleXY, MountPoint } from "@/domain/fixtures/mount-points"
 import { Fixture } from "../fixture"
-import type { ClosesOnStock } from "../fixture"
+import type { Clamping } from "../fixture"
 import { MACHINED_ALUMINIUM } from "./aluminium"
 
 /*
@@ -58,6 +58,16 @@ const PIN_HOLES: readonly HoleXY[] = (
 ).map(toBody)
 
 const MIDDLE = BODY[1] / 2
+
+/**
+ * Where the fixed jaw's clamping face meets the ridge, in the middle of the jaws, on the bed
+ * where the vise stands by default: where a parallel stands against it.
+ */
+export const FIXED_JAW_FOOT: Point3 = [
+  BODY_ON_BED[0] + 88 + FIXED_FACE,
+  BODY_ON_BED[1] + 88 + BODY[1] / 2,
+  -6 + BODY[2],
+]
 const JAW_FRONT = MIDDLE - JAW_WIDTH / 2
 const JAW_BACK = MIDDLE + JAW_WIDTH / 2
 
@@ -84,10 +94,16 @@ export class Z1LowProfileVise extends Fixture {
   ]
   readonly model: FixtureModel
   readonly mountPoints: readonly MountPoint[]
+  /** Its fixed jaw's clamping face looks +X towards the movable jaw; it does not move. */
+  override readonly clamping: Clamping
 
   constructor(readonly plates: JawPlates = "stepped") {
     super()
     const { suffix, name } = PLATES[plates]
+    this.clamping = jawFaces(FIXED_FACE, BODY[2], 1, false, plates, [
+      JAW_FRONT,
+      JAW_BACK,
+    ])
     this.id = `z1-low-profile-vise${suffix}`
     this.name = `Low-profile vise${name}`
     this.model = {
@@ -166,10 +182,10 @@ export class Z1LowProfileViseJaw extends Fixture {
   readonly model: FixtureModel
   readonly mountPoints: readonly MountPoint[]
   /**
-   * Its clamping face, its origin, looks −X towards the fixed jaw; stock on a stepped plate's
-   * step meets its set-back top instead.
+   * It closes on the stock: its clamping face, its origin, looks −X towards the fixed jaw; stock
+   * on a stepped plate's step meets its set-back top instead.
    */
-  override readonly closesOnStock: ClosesOnStock
+  override readonly clamping: Clamping
 
   constructor(readonly plates: JawPlates = "stepped") {
     super()
@@ -188,16 +204,10 @@ export class Z1LowProfileViseJaw extends Fixture {
       offset: [0, 0, 0],
     }
     this.mountPoints = jawFacePoints("face", "Jaw", 0, 0, 0, plates, -1)
-    this.closesOnStock = {
-      axis: 0,
-      facing: -1,
-      faces: [
-        { at: 0, from: 0 },
-        ...(plates === "stepped"
-          ? [{ at: STEP_SETBACK, from: FACE_TOP - BODY[2] }]
-          : []),
-      ],
-    }
+    this.clamping = jawFaces(0, 0, -1, true, plates, [
+      -JAW_WIDTH / 2,
+      JAW_WIDTH / 2,
+    ])
   }
 
   override get solids(): readonly FixtureBounds[] {
@@ -226,6 +236,37 @@ export class Z1LowProfileViseJaw extends Fixture {
       // The lead screw's head.
       { min: [59.03, -4.25, 1.62], max: [64.03, 4.25, 10.12] },
     ]
+  }
+}
+
+/**
+ * A jaw's clamping faces along X, its face at `face` with its foot at `foot`, looking `facing`
+ * and spanning `span` along Y:
+ * the plate's face to the jaw's top, or a stepped plate's face to its step and its set-back
+ * top above.
+ */
+function jawFaces(
+  face: number,
+  foot: number,
+  facing: 1 | -1,
+  closes: boolean,
+  plates: JawPlates,
+  span: readonly [number, number]
+): Clamping {
+  const top = foot + JAW_TOP - BODY[2]
+  const step = foot + FACE_TOP - BODY[2]
+  return {
+    axis: 0,
+    facing,
+    closes,
+    span,
+    faces:
+      plates === "stepped"
+        ? [
+            { at: face, from: foot, to: step },
+            { at: face - facing * STEP_SETBACK, from: step, to: top },
+          ]
+        : [{ at: face, from: foot, to: top }],
   }
 }
 

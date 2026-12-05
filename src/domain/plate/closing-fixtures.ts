@@ -1,9 +1,15 @@
-import { fixtureModelClosesOnStock } from "../fixtures/catalog"
-import { fixturePointOnBed, isLocked } from "../fixtures/definitions"
+import { isLocked } from "../fixtures/definitions"
 import type { FixtureInstance } from "../fixtures/definitions"
-import { placedSolids } from "../fixtures/solids"
 import type { Point3 } from "../primitives"
 import type { Plate } from "./plate"
+import {
+  bedClamp,
+  contactFace,
+  facedSide,
+  inFront,
+  stockBox,
+} from "./workholding"
+import type { BedBox } from "./workholding"
 
 /** Bed coordinates are kept to the nanometre, as setup moves keep them. */
 const toNanometre = (value: number) => Number(value.toFixed(6)) + 0
@@ -11,85 +17,32 @@ const toNanometre = (value: number) => Number(value.toFixed(6)) + 0
 /** How near two bed coordinates are taken to be the same, mm. */
 const SAME = 1e-6
 
-/** The stock's box on the bed; null without stock. */
-function stockBox(plate: Plate) {
-  const { stock, stockAnchor } = plate.setup
-  if (!stock) return null
-  const size = [stock.width, stock.depth, stock.height]
-  return {
-    min: stockAnchor,
-    max: stockAnchor.map((value, axis) => value + size[axis]) as Point3,
-  }
+/** A fixture that closes on the stock, as it clamps on the bed; null for the rest. */
+function closingClamp(instance: FixtureInstance) {
+  const clamp = bedClamp(instance)
+  return clamp?.closes ? clamp : null
 }
 
 /**
- * Where a fixture that closes on the stock has its clamping faces on the bed (each face's foot),
- * and the axis and way they look along it.
- */
-function clampingFaces(instance: FixtureInstance) {
-  const { model } = instance.definition
-  const closes = model ? fixtureModelClosesOnStock(model) : null
-  if (!closes) return null
-  const faces = closes.faces.map((face) => fixturePointOnBed(instance, face))
-  const ahead = fixturePointOnBed(
-    instance,
-    closes.faces[0].map((value, axis) => value + closes.look[axis]) as Point3
-  )
-  const look = ahead.map((value, axis) => value - faces[0][axis])
-  // It closes along X or Y of the bed; turned otherwise, it is left where it is.
-  const axis = [0, 1].find(
-    (index) => Math.abs(Math.abs(look[index]) - 1) < 1e-6
-  )
-  if (axis === undefined) return null
-  return { faces, axis, facing: Math.sign(look[axis]) }
-}
-
-/** How far stock may stand below a face's foot and still meet that face, mm. */
-const STANDS_AT = 0.01
-
-/**
- * Where a fixture that closes on the stock goes: along its axis until the highest of its faces
- * the stock stands at (its bottom at or above the face's foot) meets the side of the stock it
- * faces. Null where the stock is not in front of it: beside it across the axis, or above or
- * below it.
+ * Where a fixture that closes on the stock goes: along its axis until the face the stock stands
+ * at meets the stock's side it faces. Null where the stock is not in front of it.
  */
 function closedPosition(
   instance: FixtureInstance,
-  stock: { readonly min: Point3; readonly max: Point3 }
+  stock: BedBox
 ): Point3 | null {
-  const clamping = clampingFaces(instance)
-  if (!clamping) return null
-  const { faces, axis, facing } = clamping
-  const across = 1 - axis
-  const solids = placedSolids(instance, "")
-  if (!solids.length) return null
-  const low = (index: number) =>
-    Math.min(...solids.map((box) => box.min[index]))
-  const high = (index: number) =>
-    Math.max(...solids.map((box) => box.max[index]))
-  const inFront =
-    stock.min[across] < high(across) &&
-    stock.max[across] > low(across) &&
-    stock.min[2] < high(2) &&
-    stock.max[2] > low(2)
-  if (!inFront) return null
-  const met = faces
-    .filter((face) => face[2] <= stock.min[2] + STANDS_AT)
-    .reduce<Point3 | null>(
-      (best, face) => (best && best[2] >= face[2] ? best : face),
-      null
-    )
-  const face = met ?? faces[0]
-  const side = facing < 0 ? stock.max[axis] : stock.min[axis]
+  const clamp = closingClamp(instance)
+  if (!clamp || !inFront(clamp, stock)) return null
+  const { axis } = clamp
+  const face = contactFace(clamp, stock).foot
   const position = [...instance.position] as Point3
-  position[axis] = toNanometre(position[axis] + side - face[axis])
+  position[axis] = toNanometre(
+    position[axis] + facedSide(clamp, stock) - face[axis]
+  )
   return position
 }
 
-const sameBox = (
-  a: ReturnType<typeof stockBox>,
-  b: ReturnType<typeof stockBox>
-) =>
+const sameBox = (a: BedBox | null, b: BedBox | null) =>
   a === b ||
   (a !== null &&
     b !== null &&
@@ -101,11 +54,11 @@ const sameBox = (
 
 /** Whether a fixture's clamping face moved between two placements of it. */
 function faceMoved(before: FixtureInstance, after: FixtureInstance) {
-  const a = clampingFaces(before)
-  const b = clampingFaces(after)
+  const a = closingClamp(before)
+  const b = closingClamp(after)
   if (!a || !b) return false
-  return a.faces[0].some(
-    (value, axis) => Math.abs(value - b.faces[0][axis]) > SAME
+  return a.faces[0].foot.some(
+    (value, axis) => Math.abs(value - b.faces[0].foot[axis]) > SAME
   )
 }
 
@@ -121,10 +74,11 @@ export function withClosedFixtures(
   before: Plate | undefined,
   plate: Plate
 ): Plate {
-  const stock = stockBox(plate)
-  const stockStayed = before !== undefined && sameBox(stockBox(before), stock)
+  const stock = stockBox(plate.setup)
+  const stockStayed =
+    before !== undefined && sameBox(stockBox(before.setup), stock)
   const fixtures = plate.setup.fixtures.map((instance) => {
-    if (!clampingFaces(instance)) return instance
+    if (!closingClamp(instance)) return instance
     const previous = before?.setup.fixtures.find(
       (item) => item.id === instance.id
     )
