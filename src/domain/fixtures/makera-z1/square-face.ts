@@ -1,3 +1,6 @@
+import { PROBE_TOOL } from "@/domain/tools/tool-table"
+import { probeProfile } from "@/domain/tools/tool"
+import type { Tool } from "@/domain/tools/tool"
 import type { Plate } from "@/domain/plate/plate"
 import { workOriginOnMachine } from "@/domain/plate/work-origin"
 import type { MachineOrigin } from "@/domain/plate/work-origin"
@@ -12,8 +15,6 @@ import { CLEARANCE_Z } from "./wired-probe/travel"
  * the face is level. Then the 4th axis probe sets work Z0 on the axis, and A0 is the level face.
  */
 
-/** The wired probe, in T0, which the firmware's Z probes take. */
-const PROBE = 0
 /** How far apart, mm, the face's outer touches may be in height for it to be level. */
 export const LEVEL = 0.02
 /** How many times it touches and turns before it gives up. */
@@ -23,9 +24,19 @@ const ONE_FACE = 1
 /** How far the touches are from the axis, as a share of the stock's half width or height. */
 const SPREAD = 0.3
 
+/** The library's probes that can square the stock: those that touch along Z only. */
+export const squaringProbes = (library: readonly Tool[]) =>
+  library.filter((tool) => probeProfile(tool)?.touch === "z")
+
 /** Where squaring touches, in work coordinates: three points across the axis on the stock's top. */
 export type SquareFacePlan = {
   readonly origin: MachineOrigin
+  /**
+   * The tool number of the probe that touches: one that touches along Z only (the Makera Wired
+   * Probe), in the number the Z1 takes it in (`PROBE_TOOL`). Whether the firmware's Z probe runs
+   * with the 3D probe in T9999 is not known, so squaring does not take it.
+   */
+  readonly probe: number
   /** Work X of the touches, halfway along the stock. */
   readonly x: number
   /** Work Y of the touches: one each side of the axis, and one over it. */
@@ -39,7 +50,8 @@ export type SquareFacePlan = {
  * however it leans.
  */
 export function squareFacePlan(
-  plate: Plate
+  plate: Plate,
+  probe: Tool | undefined
 ): { ok: true; plan: SquareFacePlan } | { ok: false; reason: string } {
   const { setup } = plate
   const axis = plateRotaryAxis(setup.fixtures)
@@ -48,6 +60,12 @@ export function squareFacePlan(
   const stock = stockBox(setup)
   if (!setup.stock || !stock)
     return { ok: false, reason: "Enter the stock's size first." }
+  if (!probe)
+    return {
+      ok: false,
+      reason:
+        "Squaring needs a probe that touches along Z, such as the Makera Wired Probe: add one to the tool library.",
+    }
   const origin = workOriginOnMachine(setup)
   if (!origin)
     return {
@@ -65,17 +83,20 @@ export function squareFacePlan(
   const x = Number(
     ((stock.min[0] + stock.max[0]) / 2 - setup.workOrigin[0]).toFixed(2)
   )
-  return { ok: true, plan: { origin, x, ys: [-spread, 0, spread] } }
+  return {
+    ok: true,
+    plan: { origin, probe: PROBE_TOOL, x, ys: [-spread, 0, spread] },
+  }
 }
 
 const lines = (body: readonly string[]) => `${body.join("\n")}\n`
 /** Up to the machine's clearance, where the stock turns under the probe. */
 const LIFT = `G53 G0 Z${CLEARANCE_Z}`
 /** M5 stops the spindle, and M6 changes to the probe, which changes nothing where it is held. */
-const opening = (origin: MachineOrigin) => [
+const opening = ({ origin, probe }: SquareFacePlan) => [
   "M5",
   "G21 G90",
-  `M6 T${PROBE}`,
+  `M6 T${probe}`,
   ...workOffsetLines(origin),
   LIFT,
 ]
@@ -97,7 +118,7 @@ export function squareFacePassNc(plan: SquareFacePlan, turn: number): string {
   return lines([
     "; Square the stock on the 4th axis: touch its top across the axis.",
     "; REQUIRE: homed machine, 4th axis module plugged in, stock in the chuck, wired probe.",
-    ...opening(plan.origin),
+    ...opening(plan),
     ...(turning ? [`G91 G0 A${turn.toFixed(3)}`, "G90"] : []),
     ...plan.ys.flatMap((y) => [
       `M495 X${mm(plan.x)} Y${mm(y)} O0 F0`,
@@ -115,7 +136,7 @@ export function squareFacePassNc(plan: SquareFacePlan, turn: number): string {
 export function squareFaceFinishNc(plan: SquareFacePlan): string {
   return lines([
     "; The stock's face is level: A0 here, and work Z0 on the rotation axis.",
-    ...opening(plan.origin),
+    ...opening(plan),
     "G10 L20 P0 A0",
     "M495 X0 Y0 O0 P1",
     "G90",

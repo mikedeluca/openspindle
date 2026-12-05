@@ -1,14 +1,17 @@
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { FieldDescription } from "@/components/ui/field"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { OptionSelect } from "@/components/option-select"
+import { useWorkspace } from "@/app/workspace/workspace-context"
 import {
   PASSES,
   faceLean,
   squareFaceFinishNc,
   squareFacePassNc,
   squareFacePlan,
+  squaringProbes,
 } from "@/domain/fixtures/makera-z1/square-face"
 import type { Plate } from "@/domain/plate/plate"
 import { isTerminalJobPhase, machineId } from "@/machine/contract"
@@ -74,7 +77,18 @@ export function SquareFace({ plate }: { plate: Plate }) {
   const machine = useMachineSnapshot()
   const [status, setStatus] = useState<string | null>(null)
   const stopping = useRef(false)
-  const planned = squareFacePlan(plate)
+  const id = useId()
+  const library = useWorkspace((state) => state.tools)
+  const probes = squaringProbes(library)
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  // The one chosen, else the probe the plate's table already holds, else the library's first.
+  const probe =
+    probes.find((tool) => tool.id === chosenId) ??
+    probes.find((tool) =>
+      plate.tools.some((entry) => entry.toolId === tool.id)
+    ) ??
+    probes.at(0)
+  const planned = squareFacePlan(plate, probe)
   const connectionId = machine.connection.id
   const device = machine.connection.device
   let blocker: string | null = null
@@ -153,6 +167,21 @@ export function SquareFace({ plate }: { plate: Plate }) {
   })
   return (
     <div className="flex flex-col gap-2">
+      <Field>
+        <FieldLabel htmlFor={`${id}-probe`}>Squaring probe</FieldLabel>
+        <OptionSelect
+          id={`${id}-probe`}
+          className="w-full"
+          options={probes.map((tool) => ({ value: tool.id, label: tool.name }))}
+          value={probe?.id ?? ""}
+          disabled={probes.length < 2 || square.isPending}
+          onValueChange={setChosenId}
+        />
+        <FieldDescription>
+          A probe that touches along Z, in T0. The 3D probe is not offered:
+          whether the machine's Z probe runs with it is not yet checked.
+        </FieldDescription>
+      </Field>
       {square.isPending ? (
         <Button
           variant="outline"
