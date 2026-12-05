@@ -3,6 +3,7 @@ import { ruleSetting } from "@/machine/contract"
 import type { GCodeSegment } from "@/domain/nc/gcode"
 import type { Area } from "../diagnostics"
 import { kitForSetup } from "../fixtures/catalog"
+import { holdDownFindings } from "./hold-down-check"
 import { namedFixtures } from "../fixtures/definitions"
 import { placedSolids } from "../fixtures/solids"
 import type { Plate } from "../plate/plate"
@@ -47,6 +48,13 @@ export type PlacedMoves = {
   /** Where the program's work origin is on the bed: its moves' coordinates are from it. */
   readonly origin: Point3
   readonly radius: (tool: number) => number
+  /**
+   * Where a tool's shank is wider than its cutting end: how far above its tip the shank starts,
+   * and its radius; null where it is not, or the tool does not say.
+   */
+  readonly shank?: (
+    tool: number
+  ) => { readonly from: number; readonly radius: number } | null
 }
 
 const mm = (value: number) => toMicrometre(value).toLocaleString("en-US")
@@ -116,7 +124,7 @@ const cuts = (segment: GCodeSegment) =>
   ownMove(segment) && !segment.rapid && segment.spindle !== 0
 
 /** Each move on the bed, with the tool's radius. */
-function bedMoves({ segments, origin, radius }: PlacedMoves) {
+function bedMoves({ segments, origin, radius, shank }: PlacedMoves) {
   const toBed = (point: Point3) =>
     point.map((value, axis) => value + origin[axis]) as Point3
   return segments.map((segment) => ({
@@ -124,6 +132,7 @@ function bedMoves({ segments, origin, radius }: PlacedMoves) {
     start: toBed(segment.start),
     end: toBed(segment.end),
     radius: radius(segment.tool),
+    shank: shank?.(segment.tool) ?? null,
   }))
 }
 
@@ -471,6 +480,28 @@ function jawClearanceFindings(
   })
 }
 
+/**
+ * Whether a move takes a tool into a solid: its cutting end, a cylinder of its radius from its
+ * tip up, or its shank, a wider cylinder from where it starts above the tip.
+ */
+function movesInto(
+  { start, end, radius, shank }: ReturnType<typeof bedMoves>[number],
+  solid: BedBox
+) {
+  const parts = [{ reach: radius, from: 0 }]
+  if (shank) parts.push({ reach: shank.radius, from: shank.from })
+  return parts.some(({ reach, from }) => {
+    const out = reach - CONTACT
+    const min = [solid.min[0] - out, solid.min[1] - out, -Infinity]
+    const max = [
+      solid.max[0] + out,
+      solid.max[1] + out,
+      solid.max[2] - from - CONTACT,
+    ]
+    return clip(start, end, min, max) !== null
+  })
+}
+
 /** Moves that take the tool into a fixture other than the bed or a wasteboard: one finding each. */
 function collisionFindings(
   plate: Plate,
@@ -482,17 +513,11 @@ function collisionFindings(
     const solids = placedSolids(instance, name)
     const lines = new Set<number>()
     let hit: (typeof solids)[number] | null = null
-    for (const { segment, start, end, radius } of moves) {
+    for (const move of moves) {
+      const { segment } = move
       if (!ownMove(segment)) continue
       for (const solid of solids) {
-        const reach = radius - CONTACT
-        const min = [solid.min[0] - reach, solid.min[1] - reach, -Infinity]
-        const max = [
-          solid.max[0] + reach,
-          solid.max[1] + reach,
-          solid.max[2] - CONTACT,
-        ]
-        if (!clip(start, end, min, max)) continue
+        if (!movesInto(move, solid)) continue
         lines.add(segment.line)
         hit ??= solid
         break
@@ -598,8 +623,9 @@ function rotaryFindings(
 /**
  * How the plate's stock is held, against the workholding rules that are not ignored: it rests on
  * something; where it stands between clamps, such as a vise's jaws, they touch it from both
- * sides, hold enough of its height, have it centred, and cuts at its sides stay above them; and
- * no move takes the tool into a fixture. `moves` null: the plate has no program.
+ * sides, hold enough of its height, have it centred, and cuts at its sides stay above them; top
+ * clamps and L-brackets hold it as `holdDownFindings` checks; and no move takes the tool, its
+ * cutting end or its shank, into a fixture. `moves` null: the plate has no program.
  */
 export function workholdingFindings(
   plate: Plate,
@@ -614,6 +640,7 @@ export function workholdingFindings(
     : []
   if (moves && checks(rotaryAxisPresent))
     findings.push(...rotaryFindings(plate, moves.segments))
+  findings.push(...holdDownFindings(plate, settings))
   const stock = stockBox(plate.setup)
   if (!stock) return findings
   if (checks(stockSupported)) findings.push(...supportFinding(plate, stock))

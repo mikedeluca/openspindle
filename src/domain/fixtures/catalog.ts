@@ -203,6 +203,87 @@ export function fixtureModelClamping(model: FixtureModel): {
   }
 }
 
+/** The points of a fixture's frame, as they are in a model's frame that draws its bundled model. */
+function bundledPoints(
+  fixture: Fixture,
+  model: FixtureModel,
+  points: Point3[]
+) {
+  return inModelFrame(
+    points.map((position, index) => ({
+      id: `point-${index}`,
+      name: "Point",
+      position,
+    })),
+    fixture.model,
+    model
+  ).map((point) => point.position)
+}
+
+/**
+ * A step a fixture holds the stock down by, in a model's frame (`HoldDown`): the ends of its
+ * wall at its ledge's height, a point on its ledge's outer edge, and a point on its heel, on
+ * its underside.
+ */
+export type HoldDownStep = {
+  readonly name: string
+  readonly wall: readonly [Point3, Point3]
+  readonly ledge: Point3
+  readonly heel: Point3
+}
+
+/**
+ * How a fixture model holds the stock down from above: the steps of its bundled fixture's
+ * `holdsDown`, moved and turned with the model; null if it does not.
+ */
+export function fixtureModelHoldDown(
+  model: FixtureModel
+): readonly HoldDownStep[] | null {
+  const fixture =
+    model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  const holdDown = fixture?.holdsDown
+  if (!fixture || !holdDown) return null
+  return holdDown.steps.map((step) => {
+    const pointAt = (at: number, across: number, z: number): Point3 => {
+      const point: Point3 = [0, 0, z]
+      point[step.axis] = at
+      point[1 - step.axis] = across
+      return point
+    }
+    const [low, high] = step.span
+    const [start, end, ledge, heel] = bundledPoints(fixture, model, [
+      pointAt(step.at, low, step.height),
+      pointAt(step.at, high, step.height),
+      pointAt(step.at + step.facing * step.ledge, low, step.height),
+      pointAt(step.heel, low, 0),
+    ])
+    return { name: step.name, wall: [start, end], ledge, heel }
+  })
+}
+
+/**
+ * The corner a fixture model stops the stock in, in its frame (`StockStop`): the corner on its
+ * underside, a point 1 mm into the stock along both arms, and the corner at the arms' top; null
+ * if it has none.
+ */
+export function fixtureModelStop(model: FixtureModel): {
+  readonly corner: Point3
+  readonly inside: Point3
+  readonly top: Point3
+} | null {
+  const fixture =
+    model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  const stop = fixture?.stopsStock
+  if (!fixture || !stop) return null
+  const { corner, inside, height } = stop
+  const [placed, into, top] = bundledPoints(fixture, model, [
+    corner,
+    [corner[0] + inside[0], corner[1] + inside[1], corner[2]],
+    [corner[0], corner[1], corner[2] + height],
+  ])
+  return { corner: placed, inside: into, top }
+}
+
 /** Whether a fixture model stands in other fixtures' holes: its bundled fixture's (`fitsInHoles`). */
 export function fixtureModelFitsInHoles(model: FixtureModel) {
   const fixture =

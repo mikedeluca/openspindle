@@ -35,6 +35,7 @@ import type { Plate, PlateSetup } from "@/domain/plate/plate"
 import type { FixturePatch } from "@/domain/plate/plate-fixtures"
 import { setupItemKey } from "@/domain/plate/setup-items"
 import { fixtureModelClamping } from "@/domain/fixtures/catalog"
+import { holdsStock } from "@/domain/plate/stock-holders"
 import type { SetupItemRef } from "@/domain/plate/setup-items"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
 import { useModelLibrary } from "@/features/models/model-queries"
@@ -56,10 +57,17 @@ import { addFixtureToPlate, usePlateBedSetup } from "../fixtures/plate-fixtures"
 import { AnchorPlacementFields } from "./anchor-placement-fields"
 
 const CLOSES_ON_STOCK_HINT =
-  "Moves it onto the stock whenever the stock moves or changes size, as a vise's movable jaw closes on it. Moving it by hand turns this off."
+  "Moves it onto the stock when it is added or turned on and whenever the stock moves or changes size: a vise's movable jaw closes on it, a top clamp puts a step on its edge with its slot over a bed hole, and an L-bracket goes where its holes meet the bed's, its corner nearest the stock's. Moving it by hand turns this off."
 
 const FIXTURE_ANCHOR_HINT =
   "Where the fixture sits: its origin, the point of its model chosen beside this, in bed coordinates from Anchor 1 or relative to another stored anchor."
+
+/** Whether a fixture moves onto the stock: it closes on it, holds it down or stops it. */
+function closesOnStock(instance: FixtureInstance) {
+  const { model } = instance.definition
+  if (!model) return false
+  return fixtureModelClamping(model)?.closes === true || holdsStock(instance)
+}
 
 /** What the panel says about a fixture's model, if anything (nothing while the library loads). */
 function modelNote(
@@ -312,24 +320,23 @@ export function PlateFixturesPanel({ plate }: { plate: Plate }) {
                 disabled={locked}
                 onPlace={(patch) => update(instance.id, patch)}
               />
-              {instance.definition.model &&
-                fixtureModelClamping(instance.definition.model)?.closes && (
-                  <Field orientation="horizontal" data-disabled={locked}>
-                    <FieldLabel htmlFor={`${instance.id}-closes`}>
-                      <Hint text={CLOSES_ON_STOCK_HINT}>Close on stock</Hint>
-                    </FieldLabel>
-                    <Switch
-                      id={`${instance.id}-closes`}
-                      aria-label={`${name} closes on stock`}
-                      aria-description={CLOSES_ON_STOCK_HINT}
-                      checked={instance.followsStock !== false}
-                      disabled={locked}
-                      onCheckedChange={(checked) =>
-                        update(instance.id, { followsStock: checked })
-                      }
-                    />
-                  </Field>
-                )}
+              {closesOnStock(instance) && (
+                <Field orientation="horizontal" data-disabled={locked}>
+                  <FieldLabel htmlFor={`${instance.id}-closes`}>
+                    <Hint text={CLOSES_ON_STOCK_HINT}>Close on stock</Hint>
+                  </FieldLabel>
+                  <Switch
+                    id={`${instance.id}-closes`}
+                    aria-label={`${name} closes on stock`}
+                    aria-description={CLOSES_ON_STOCK_HINT}
+                    checked={instance.followsStock !== false}
+                    disabled={locked}
+                    onCheckedChange={(checked) =>
+                      update(instance.id, { followsStock: checked })
+                    }
+                  />
+                </Field>
+              )}
               <FieldSet>
                 <FieldLegend>Rotation</FieldLegend>
                 <PointFields

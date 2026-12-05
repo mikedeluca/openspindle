@@ -131,6 +131,24 @@ function toolRadii(plate: Plate, library: readonly Tool[]) {
   return (number: number) => radii.get(number) ?? radii.get(null) ?? 0
 }
 
+/**
+ * Where the plate's tools have shanks wider than their cutting ends, by their table numbers: how
+ * far above the tip the shank starts (the shoulder, else the flutes' end) and its radius.
+ */
+function toolShanks(plate: Plate, library: readonly Tool[]) {
+  const shanks = new Map<number | null, { from: number; radius: number }>()
+  for (const entry of plate.tools) {
+    const tool = library.find((item) => item.id === entry.toolId)
+    const geometry = tool?.geometry
+    const diameter = geometry?.shankDiameter
+    const from = geometry?.shoulderLength ?? geometry?.fluteLength
+    if (!tool?.diameter || !diameter || !from) continue
+    if (diameter <= tool.diameter) continue
+    shanks.set(entry.number, { from, radius: diameter / 2 })
+  }
+  return (number: number) => shanks.get(number) ?? shanks.get(null) ?? null
+}
+
 /** The compiled program as its machine's firmware runs it, its routines' moves among its own. */
 function placedProgram(plate: Plate, compiled: CompiledPlate) {
   const kit = kitForPlate(plate)
@@ -253,6 +271,7 @@ function workholdingViolations(
           segments: placedProgram(plate, compiled).segments,
           origin: plate.setup.workOrigin,
           radius: toolRadii(plate, library),
+          shank: toolShanks(plate, library),
         }
   return workholdingFindings(plate, settings, moves).map(
     ({ rule, message, suggestion, place, lines }): DesignRuleViolation => {

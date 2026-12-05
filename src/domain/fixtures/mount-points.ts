@@ -28,6 +28,11 @@ export type MountPoint = z.infer<typeof MountPointSchema> & {
    * bottom corner: a chuck's seat on a rotation axis.
    */
   readonly centresStock?: true
+  /**
+   * What goes through or into it to hold it down or line it up, such as an M5 screw or a dowel
+   * pin: a fixture's hole lines up with a bed's hole of the same fastener. Absent for the rest.
+   */
+  readonly fastener?: string
 }
 
 export const MountPointsSchema = z
@@ -104,12 +109,14 @@ export function holePoints(
   holes: readonly HoleXY[],
   height: number,
   shift: HoleXY = [0, 0],
-  feature: Extract<MountFeature, "hole" | "slot"> = "hole"
+  feature: Extract<MountFeature, "hole" | "slot"> = "hole",
+  fastener?: string
 ): MountPoint[] {
   return holes.map(([x, y], index) => ({
     id: `${prefix}-${index + 1}`,
     name,
     position: [x + shift[0], y + shift[1], height],
     feature,
+    ...(fastener === undefined ? {} : { fastener }),
   }))
 }

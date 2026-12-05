@@ -59,6 +59,12 @@ const M5_HOLES: readonly HoleXY[] = [
   [95.5, -18],
 ]
 
+/**
+ * What goes through the bed's holes and the holes of the fixtures on it: M5 screws, and the 4 mm
+ * dowel pins (`MountPoint.fastener`).
+ */
+export const Z1_FASTENERS = { screw: "m5", dowel: "dowel-4" } as const
+
 /** 4 mm dowel pin holes; the MDF bed has 5 mm holes over the same pins. */
 export const Z1_DOWEL_HOLES: readonly HoleXY[] = [
   [-95.5, -7],
@@ -100,14 +106,18 @@ export class Z1Bed extends MachineBed {
       "M5 hole",
       M5_HOLES,
       this.bounds.max[2],
-      this.stepOnBed()
+      this.stepOnBed(),
+      "hole",
+      Z1_FASTENERS.screw
     ),
     ...holePoints(
       "dowel",
       "Dowel hole",
       Z1_DOWEL_HOLES,
       this.bounds.max[2],
-      this.stepOnBed()
+      this.stepOnBed(),
+      "hole",
+      Z1_FASTENERS.dowel
     ),
   ]
 

@@ -3,7 +3,9 @@ import type { Point3 } from "@/domain/nc/gcode"
 import { holePoints } from "@/domain/fixtures/mount-points"
 import type { HoleXY, MountPoint } from "@/domain/fixtures/mount-points"
 import { Fixture } from "../fixture"
+import type { StockStop } from "../fixture"
 import { MACHINED_ALUMINIUM } from "./aluminium"
+import { Z1_FASTENERS } from "./z1-bed"
 
 /** Where the STEP's origin, which the holes are measured from, is in the brackets' frame. */
 const STEP_ORIGIN: HoleXY = [103, 103]
@@ -37,13 +39,38 @@ abstract class Z1LBracket extends Fixture {
   readonly mountPoints: readonly MountPoint[] = [
     { id: "inner-corner", name: "Inner corner", position: [15, 15, 0] },
     { id: "outer-corner", name: "Outer corner", position: [0, 0, 0] },
-    ...holePoints("dowel", "Dowel hole", DOWEL_HOLES, 0, STEP_ORIGIN),
-    ...holePoints("screw", "Screw hole", SCREW_HOLES, 0, STEP_ORIGIN),
+    ...holePoints(
+      "dowel",
+      "Dowel hole",
+      DOWEL_HOLES,
+      0,
+      STEP_ORIGIN,
+      "hole",
+      Z1_FASTENERS.dowel
+    ),
+    ...holePoints(
+      "screw",
+      "Screw hole",
+      SCREW_HOLES,
+      0,
+      STEP_ORIGIN,
+      "hole",
+      Z1_FASTENERS.screw
+    ),
   ]
   /** Its bundled model. */
   protected abstract readonly modelUrl: string
   /** How tall its arms are, in millimetres. */
   protected abstract readonly height: number
+
+  /** The stock goes into its inner corner, along both arms. */
+  override get stopsStock(): StockStop {
+    return {
+      corner: [ARM.width, ARM.width, 0],
+      inside: [1, 1],
+      height: this.height,
+    }
+  }
 
   get model(): FixtureModel {
     return {

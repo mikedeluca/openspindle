@@ -1,0 +1,705 @@
+import { bedOffsetOf } from "@/domain/anchors/stored-anchors"
+import {
+  fixtureModelFitsInHoles,
+  fixtureModelHoldDown,
+  fixtureModelMountPoints,
+  fixtureModelStop,
+  kitForSetup,
+} from "../fixtures/catalog"
+import {
+  fixturePointOnBed,
+  fixtureSupportHeight,
+  isBedKind,
+  isLocked,
+} from "../fixtures/definitions"
+import type { FixtureInstance } from "../fixtures/definitions"
+import { bedAt } from "../fixtures/machine-bed"
+import { OVERLAP_TOLERANCE, placedSolids } from "../fixtures/solids"
+import type { Point3 } from "../primitives"
+import type { Plate, PlateSetup } from "./plate"
+import { CONTACT, stockBox } from "./workholding"
+import type { BedBox } from "./workholding"
+
+/**
+ * How far a screw or pin may be from a hole's centre, or from a slot's middle line, and still go
+ * in, mm.
+ */
+export const HOLE_PLAY = 0.5
+
+/** Bed coordinates are kept to the nanometre, as setup moves keep them. */
+const toNanometre = (value: number) => Number(value.toFixed(6)) + 0
+
+/** How near two bed coordinates are taken to be the same, mm. */
+const SAME = 1e-6
+
+/** A hole on the bed, or in a fixture where it stands, and what goes through it. */
+export type BedHole = { readonly position: Point3; readonly fastener: string }
+
+/** A slot a screw goes through: the centres of its round ends. */
+export type BedSlot = {
+  readonly ends: readonly [Point3, Point3]
+  readonly fastener: string
+}
+
+/**
+ * A step a fixture holds the stock down by, where it stands: its wall at `wall` along `axis`
+ * (0 X, 1 Y), across `span`; its ledge's outer edge at `ledge`, the way `facing` says, where
+ * the stock goes; its ledge's underside at `ceiling` and the fixture's at `bottom`; and its heel,
+ * the far edge of its underside, at `heel` along the axis.
+ */
+export type BedStep = {
+  readonly name: string
+  readonly axis: 0 | 1
+  readonly facing: 1 | -1
+  readonly wall: number
+  readonly ledge: number
+  readonly span: readonly [number, number]
+  readonly ceiling: number
+  readonly bottom: number
+  readonly heel: number
+}
+
+/** The side of the stock a step or an arm is against: the axis, and the way into the stock. */
+export type StockSide = { readonly axis: 0 | 1; readonly facing: 1 | -1 }
+
+const sideKey = ({ axis, facing }: StockSide) => `${axis}:${facing}`
+
+/** The stock's side along an axis that something looking `facing` into it meets. */
+export const sideOf = (stock: BedBox, { axis, facing }: StockSide) =>
+  facing > 0 ? stock.min[axis] : stock.max[axis]
+
+/** A side's name as seen from the front of the machine. */
+export function sideName({ axis, facing }: StockSide) {
+  if (axis === 0) return facing > 0 ? "left" : "right"
+  return facing > 0 ? "front" : "back"
+}
+
+/** The steps a fixture holds the stock down by, where it stands; null for one that does not. */
+export function placedHoldDown(
+  instance: Pick<FixtureInstance, "definition" | "position" | "rotation">
+): BedStep[] | null {
+  const { model } = instance.definition
+  const steps = model ? fixtureModelHoldDown(model) : null
+  if (!steps) return null
+  const onBed = (point: Point3) => fixturePointOnBed(instance, point)
+  return steps.flatMap((step): BedStep[] => {
+    const start = onBed(step.wall[0])
+    const end = onBed(step.wall[1])
+    const ledge = onBed(step.ledge)
+    const heel = onBed(step.heel)
+    const out = ledge.map((value, axis) => value - start[axis])
+    const axis = ([0, 1] as const).find(
+      (index) =>
+        Math.abs(out[index]) > SAME && Math.abs(out[1 - index]) < SAME * 1e3
+    )
+    // A step turned off the bed's axes, or tipped, is not one the stock sits under.
+    if (axis === undefined || Math.abs(out[2]) > SAME * 1e3) return []
+    const across = 1 - axis
+    return [
+      {
+        name: step.name,
+        axis,
+        facing: out[axis] > 0 ? 1 : -1,
+        wall: start[axis],
+        ledge: ledge[axis],
+        span: [
+          Math.min(start[across], end[across]),
+          Math.max(start[across], end[across]),
+        ],
+        ceiling: start[2],
+        bottom: heel[2],
+        heel: heel[axis],
+      },
+    ]
+  })
+}
+
+/**
+ * A corner a fixture stops the stock in, where it stands: the corner on its underside, the way
+ * into the stock along X and Y, and its arms' top; null for one without, or turned off the axes.
+ */
+export function placedStop(
+  instance: Pick<FixtureInstance, "definition" | "position" | "rotation">
+): {
+  readonly corner: Point3
+  readonly inside: readonly [1 | -1, 1 | -1]
+  readonly top: number
+} | null {
+  const { model } = instance.definition
+  const stop = model ? fixtureModelStop(model) : null
+  if (!stop) return null
+  const corner = fixturePointOnBed(instance, stop.corner)
+  const inside = fixturePointOnBed(instance, stop.inside)
+  const top = fixturePointOnBed(instance, stop.top)
+  const way = [0, 1].map((axis) => inside[axis] - corner[axis])
+  if (way.some((value) => Math.abs(value) < 0.5)) return null
+  return {
+    corner,
+    inside: [way[0] > 0 ? 1 : -1, way[1] > 0 ? 1 : -1],
+    top: top[2],
+  }
+}
+
+/**
+ * The holes and slots a fixture is screwed or pinned down through, where it stands: its mount
+ * points with a fastener, a slot being two points of a slot with the same fastener.
+ */
+export function fixtureFastenings(
+  instance: Pick<FixtureInstance, "definition" | "position" | "rotation">
+): { readonly holes: BedHole[]; readonly slots: BedSlot[] } {
+  const { model } = instance.definition
+  if (!model) return { holes: [], slots: [] }
+  const points = fixtureModelMountPoints(model).flatMap((point) =>
+    point.fastener
+      ? [
+          {
+            position: fixturePointOnBed(instance, point.position),
+            fastener: point.fastener,
+            slot: point.feature === "slot",
+          },
+        ]
+      : []
+  )
+  const holes = points
+    .filter((point) => !point.slot)
+    .map(({ position, fastener }) => ({ position, fastener }))
+  const slotted = points.filter((point) => point.slot)
+  const fasteners = [...new Set(slotted.map((point) => point.fastener))]
+  const slots = fasteners.flatMap((fastener): BedSlot[] => {
+    const ends = slotted.filter((point) => point.fastener === fastener)
+    let best: BedSlot | null = null
+    let longest = -1
+    for (const a of ends)
+      for (const b of ends) {
+        const length = Math.hypot(
+          a.position[0] - b.position[0],
+          a.position[1] - b.position[1]
+        )
+        if (length <= longest) continue
+        longest = length
+        best = { ends: [a.position, b.position], fastener }
+      }
+    return best ? [best] : []
+  })
+  return { holes, slots }
+}
+
+/** The top of the surface fixtures stand on: the plate's bed, else the machine's own. */
+export const surfaceTop = (setup: PlateSetup) =>
+  fixtureSupportHeight(setup.fixtures, kitForSetup(setup).tableTop)
+
+/**
+ * The holes open in the surface fixtures stand on: the plate's bed's, else the machine bed's,
+ * those in its top with a fastener, but for those a wasteboard covers.
+ */
+export function surfaceHoles(setup: PlateSetup): BedHole[] {
+  const { fixtures } = setup
+  const top = surfaceTop(setup)
+  const bed = fixtures.find(
+    (instance) =>
+      instance.enabled &&
+      instance.definition.model !== null &&
+      isBedKind(instance.definition.kind)
+  )
+  const points = bed?.definition.model
+    ? fixtureModelMountPoints(bed.definition.model).map((point) => ({
+        ...point,
+        position: fixturePointOnBed(bed, point.position),
+      }))
+    : bedAt(kitForSetup(setup).bed, bedOffsetOf(setup.anchors)).mountPoints
+  const covers = fixtures
+    .filter((instance) => instance.definition.kind === "wasteboard")
+    .flatMap((instance) => placedSolids(instance, ""))
+  return points.flatMap(({ position, fastener, feature }) => {
+    if (!fastener || feature !== "hole") return []
+    if (Math.abs(position[2] - top) > CONTACT) return []
+    const covered = covers.some(
+      (box) =>
+        box.max[2] > position[2] + CONTACT &&
+        [0, 1].every(
+          (axis) =>
+            position[axis] > box.min[axis] && position[axis] < box.max[axis]
+        )
+    )
+    return covered ? [] : [{ position, fastener }]
+  })
+}
+
+/** The hole a fixture's hole is over: of the same fastener, within the play. */
+export const holeUnder = (hole: BedHole, holes: readonly BedHole[]) =>
+  holes.find(
+    (other) =>
+      other.fastener === hole.fastener &&
+      Math.hypot(
+        other.position[0] - hole.position[0],
+        other.position[1] - hole.position[1]
+      ) <= HOLE_PLAY
+  ) ?? null
+
+/** The hole a slot is over, for its screw: of the same fastener, within the play of its line. */
+export function holeUnderSlot(slot: BedSlot, holes: readonly BedHole[]) {
+  const [a, b] = slot.ends
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const length = dx * dx + dy * dy
+  return (
+    holes.find((hole) => {
+      if (hole.fastener !== slot.fastener) return false
+      const [x, y] = hole.position
+      const t =
+        length > 0
+          ? Math.min(
+              1,
+              Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / length)
+            )
+          : 0
+      return Math.hypot(x - (a[0] + dx * t), y - (a[1] + dy * t)) <= HOLE_PLAY
+    }) ?? null
+  )
+}
+
+/**
+ * The step of a fixture's that the stock is under: the one whose ledge's footprint shares the
+ * most with the stock's, with how far the stock's side is past its wall (`gap`; negative where
+ * the stock reaches under the pad behind it). Null where none is over the stock.
+ */
+export function engagedStep(steps: readonly BedStep[], stock: BedBox) {
+  let best: { step: BedStep; gap: number; area: number } | null = null
+  for (const step of steps) {
+    const { axis, facing } = step
+    const across = 1 - axis
+    const along =
+      Math.min(Math.max(step.wall, step.ledge), stock.max[axis]) -
+      Math.max(Math.min(step.wall, step.ledge), stock.min[axis])
+    const wide =
+      Math.min(step.span[1], stock.max[across]) -
+      Math.max(step.span[0], stock.min[across])
+    if (along <= CONTACT || wide <= CONTACT) continue
+    const area = along * wide
+    if (best && best.area >= area) continue
+    const gap = facing * (sideOf(stock, step) - step.wall)
+    best = { step, gap, area }
+  }
+  return best
+}
+
+/** Where a fixture stands and how it is turned. */
+type Placement = Pick<FixtureInstance, "position" | "rotation">
+
+/** The turns about Z a fixture is placed at. */
+const TURNS = [0, 90, 180, -90] as const
+
+/** Whether two boxes reach into each other by more than the overlap tolerance. */
+const overlaps = (a: BedBox, b: BedBox) =>
+  [0, 1, 2].every(
+    (axis) =>
+      Math.min(a.max[axis], b.max[axis]) - Math.max(a.min[axis], b.min[axis]) >
+      OVERLAP_TOLERANCE
+  )
+
+/** Whether a fixture placed so would take up space something else on the plate does. */
+function blocked(
+  instance: FixtureInstance,
+  placement: Placement,
+  obstacles: readonly BedBox[]
+) {
+  return placedSolids({ ...instance, ...placement }, "").some((solid) =>
+    obstacles.some((box) => overlaps(solid, box))
+  )
+}
+
+const placed = (position: Point3, turn: number): Placement => ({
+  position: position.map(toNanometre) as Point3,
+  rotation: [0, 0, turn],
+})
+
+/** Where a fixture that holds the stock down was on it, to keep it there as the stock moves. */
+type HeldAt = { readonly side: string; readonly offset: number }
+
+/** The side of the stock a fixture holds it down at, and where along it; null where it does not. */
+function heldAt(instance: FixtureInstance, stock: BedBox): HeldAt | null {
+  const steps = placedHoldDown(instance)
+  const engaged = steps ? engagedStep(steps, stock) : null
+  if (!engaged) return null
+  const { step } = engaged
+  const across = 1 - step.axis
+  const middle = (stock.min[across] + stock.max[across]) / 2
+  return {
+    side: sideKey(step),
+    offset: (step.span[0] + step.span[1]) / 2 - middle,
+  }
+}
+
+/** The sides of the stock held already: by a fixture's step on it, or a stop's arm against it. */
+function heldSides(fixtures: readonly FixtureInstance[], stock: BedBox) {
+  const sides = new Map<string, number>()
+  const add = (key: string) => sides.set(key, (sides.get(key) ?? 0) + 1)
+  for (const instance of fixtures) {
+    if (!instance.enabled) continue
+    const held = heldAt(instance, stock)
+    if (held) add(held.side)
+    const stop = placedStop(instance)
+    if (!stop) continue
+    const against = ([0, 1] as const).every(
+      (axis) =>
+        Math.abs(
+          sideOf(stock, { axis, facing: stop.inside[axis] }) - stop.corner[axis]
+        ) <= 1
+    )
+    if (!against) continue
+    add(sideKey({ axis: 0, facing: stop.inside[0] }))
+    add(sideKey({ axis: 1, facing: stop.inside[1] }))
+  }
+  return sides
+}
+
+const opposite = (key: string) =>
+  key.endsWith(":1") ? key.replace(":1", ":-1") : key.replace(":-1", ":1")
+
+/** The value nearest `value` from low to high. */
+const clampTo = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value))
+
+/**
+ * Where a fixture that holds the stock down goes: a step on the stock's edge, its wall against
+ * the stock's side and its ledge on the stock's top (the fixture stands as high as that needs,
+ * as on a shim under its heel), its slot over one of the surface's holes. Its step is the
+ * highest that is no higher than the stock; its side the one it held before, else one no other
+ * clamp or stop holds, opposite one that is held; along the side, where it was, else the
+ * middle; its screw as near the stock as its slot allows. Where no hole suits, it goes to the
+ * middle of the side. Null where it cannot go anywhere free.
+ */
+function holdDownPlacement(
+  setup: PlateSetup,
+  instance: FixtureInstance,
+  stock: BedBox,
+  obstacles: readonly BedBox[],
+  fixtures: readonly FixtureInstance[],
+  before: HeldAt | null
+): Placement | null {
+  const surface = surfaceTop(setup)
+  const holes = surfaceHoles(setup)
+  const tall = stock.max[2] - surface
+  const turns = TURNS.flatMap((turn) => {
+    const trial = {
+      ...instance,
+      position: [0, 0, 0] as Point3,
+      rotation: [0, 0, turn] as Point3,
+    }
+    const steps = placedHoldDown(trial)
+    return steps
+      ? [{ turn, steps, slot: fixtureFastenings(trial).slots.at(0) ?? null }]
+      : []
+  })
+  const rises = turns.flatMap(({ steps }) =>
+    steps.map((step) => step.ceiling - step.bottom)
+  )
+  if (!rises.length) return null
+  const fitting = rises.filter((rise) => rise <= tall + CONTACT)
+  const rise = fitting.length ? Math.max(...fitting) : Math.min(...rises)
+  const held = heldSides(fixtures, stock)
+  const options: { placement: Placement; score: number }[] = []
+  for (const { turn, steps, slot } of turns) {
+    for (const step of steps) {
+      if (Math.abs(step.ceiling - step.bottom - rise) > SAME) continue
+      const { axis } = step
+      const across = 1 - axis
+      const key = sideKey(step)
+      const along = sideOf(stock, step) - step.wall
+      const z = Math.max(surface, stock.max[2] - rise) - step.bottom
+      // The step covers at least half of itself, or of the side where that is shorter: off the
+      // middle, it may hang past the stock's corner, where its own corner would meet the stock.
+      const cover =
+        Math.min(
+          step.span[1] - step.span[0],
+          stock.max[across] - stock.min[across]
+        ) / 2
+      const low = stock.min[across] - step.span[1] + cover
+      const high = stock.max[across] - step.span[0] - cover
+      const middle = (stock.min[across] + stock.max[across]) / 2
+      const spanMiddle = (step.span[0] + step.span[1]) / 2
+      const offset = before?.side === key ? before.offset : 0
+      const wanted = clampTo(middle + offset - spanMiddle, low, high)
+      const sideScore = () => {
+        if (before) return before.side === key ? 0 : 1000
+        const count = held.get(key) ?? 0
+        return count * 200 - (held.has(opposite(key)) ? 50 : 0)
+      }
+      const consider = (shift: number, hole: BedHole | null) => {
+        const position: Point3 = [0, 0, z]
+        position[axis] = along
+        position[across] = shift
+        const placement = placed(position, turn)
+        if (blocked(instance, placement, obstacles)) return
+        let score = sideScore() + Math.abs(shift - wanted)
+        if (hole) {
+          const toStock = Math.abs(hole.position[axis] - sideOf(stock, step))
+          const toHeel = Math.abs(hole.position[axis] - (along + step.heel))
+          score += (20 * toStock) / Math.max(toStock + toHeel, SAME)
+          // A screw nearer the heel than the stock presses the bed more than the stock.
+          if (toStock > toHeel) score += 300
+        } else score += 500
+        options.push({ placement, score })
+      }
+      consider(wanted, null)
+      if (!slot) continue
+      const [a, b] = slot.ends
+      for (const hole of holes) {
+        if (hole.fastener !== slot.fastener) continue
+        if (Math.abs(a[axis] - b[axis]) < SAME) {
+          // The slot runs along the stock's side: the hole must be on its line.
+          if (Math.abs(along + a[axis] - hole.position[axis]) > HOLE_PLAY)
+            continue
+          const from = Math.max(
+            low,
+            hole.position[across] - Math.max(a[across], b[across])
+          )
+          const to = Math.min(
+            high,
+            hole.position[across] - Math.min(a[across], b[across])
+          )
+          if (from > to + SAME) continue
+          consider(clampTo(wanted, from, to), hole)
+        } else if (Math.abs(a[across] - b[across]) < SAME) {
+          // The slot runs towards the stock: the clamp lines up with the hole across.
+          const shift = hole.position[across] - a[across]
+          if (shift < low - SAME || shift > high + SAME) continue
+          const near = along + Math.min(a[axis], b[axis]) - HOLE_PLAY
+          const far = along + Math.max(a[axis], b[axis]) + HOLE_PLAY
+          if (hole.position[axis] < near || hole.position[axis] > far) continue
+          consider(shift, hole)
+        }
+      }
+    }
+  }
+  const best = options.reduce<(typeof options)[number] | null>(
+    (chosen, option) =>
+      !chosen || option.score < chosen.score ? option : chosen,
+    null
+  )
+  return best?.placement ?? null
+}
+
+/**
+ * Where a fixture that stops the stock goes: turned and moved so at least two of its holes are
+ * over the surface's holes for their fasteners (all of them, where it has fewer), with its
+ * corner nearest the stock's corner it would hold; where nothing lines up, its corner on the
+ * stock's corner, turned as it is. Null where it cannot go anywhere free.
+ */
+function stopPlacement(
+  setup: PlateSetup,
+  instance: FixtureInstance,
+  stock: BedBox,
+  obstacles: readonly BedBox[]
+): Placement | null {
+  const surface = surfaceTop(setup)
+  const holes = surfaceHoles(setup)
+  let best: { placement: Placement; distance: number; fits: number } | null =
+    null
+  let fallback: Placement | null = null
+  for (const turn of TURNS) {
+    const trial = {
+      ...instance,
+      position: [0, 0, 0] as Point3,
+      rotation: [0, 0, turn] as Point3,
+    }
+    const stop = placedStop(trial)
+    if (!stop) continue
+    const target = [0, 1].map((axis) =>
+      sideOf(stock, { axis: axis as 0 | 1, facing: stop.inside[axis] })
+    )
+    const z = surface - stop.corner[2]
+    if (Math.abs(turn - instance.rotation[2]) < SAME || !fallback) {
+      const placement = placed(
+        [target[0] - stop.corner[0], target[1] - stop.corner[1], z],
+        turn
+      )
+      if (!blocked(instance, placement, obstacles)) fallback = placement
+    }
+    const own = fixtureFastenings(trial).holes
+    const need = Math.min(2, own.length)
+    if (!need) continue
+    const seen = new Set<string>()
+    for (const hole of own)
+      for (const under of holes) {
+        if (under.fastener !== hole.fastener) continue
+        const shift = [0, 1].map(
+          (axis) => under.position[axis] - hole.position[axis]
+        )
+        const key = shift.map((value) => value.toFixed(2)).join(",")
+        if (seen.has(key)) continue
+        seen.add(key)
+        const fits = own.filter((point) =>
+          holeUnder(
+            {
+              ...point,
+              position: [
+                point.position[0] + shift[0],
+                point.position[1] + shift[1],
+                point.position[2],
+              ],
+            },
+            holes
+          )
+        ).length
+        if (fits < need) continue
+        const placement = placed([shift[0], shift[1], z], turn)
+        if (blocked(instance, placement, obstacles)) continue
+        const distance = Math.hypot(
+          stop.corner[0] + shift[0] - target[0],
+          stop.corner[1] + shift[1] - target[1]
+        )
+        if (
+          !best ||
+          distance < best.distance - SAME ||
+          (Math.abs(distance - best.distance) <= SAME && fits > best.fits)
+        )
+          best = { placement, distance, fits }
+      }
+  }
+  return best?.placement ?? fallback
+}
+
+/** Whether a fixture holds the stock down or stops it, so plates place it on the stock. */
+export const holdsStock = (instance: FixtureInstance) =>
+  placedHoldDown(instance) !== null || placedStop(instance) !== null
+
+const sameBox = (a: BedBox | null, b: BedBox | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    [0, 1, 2].every(
+      (axis) =>
+        Math.abs(a.min[axis] - b.min[axis]) < SAME &&
+        Math.abs(a.max[axis] - b.max[axis]) < SAME
+    ))
+
+const samePlacement = (a: Placement, b: Placement) =>
+  [0, 1, 2].every(
+    (axis) =>
+      Math.abs(a.position[axis] - b.position[axis]) < SAME &&
+      Math.abs(a.rotation[axis] - b.rotation[axis]) < SAME
+  )
+
+/**
+ * Whether a fixture stands where it stood: its solids in the same place, whatever point of it
+ * is its origin.
+ */
+function stayed(before: FixtureInstance, after: FixtureInstance) {
+  const a = placedSolids(before, "")
+  const b = placedSolids(after, "")
+  return (
+    a.length === b.length && a.every((box, index) => sameBox(box, b[index]))
+  )
+}
+
+/** What a fixture placed on the stock must stay clear of: the stock, and other fixtures' solids. */
+function obstaclesFor(
+  fixtures: readonly FixtureInstance[],
+  stock: BedBox,
+  skip: ReadonlySet<string>
+): BedBox[] {
+  return [
+    stock,
+    ...fixtures.flatMap((instance) => {
+      const { kind } = instance.definition
+      const { model } = instance.definition
+      if (skip.has(instance.id) || isBedKind(kind) || kind === "wasteboard")
+        return []
+      // A dowel pin stands in the holes of what is placed over it.
+      if (model && fixtureModelFitsInHoles(model)) return []
+      return placedSolids(instance, "")
+    }),
+  ]
+}
+
+/**
+ * A plate whose fixtures that hold the stock down or stop it, such as top clamps and an
+ * L-bracket, are placed on the stock (`holdDownPlacement`, `stopPlacement`): each enabled,
+ * unlocked one that follows the stock (`followsStock`, on unless turned off) when it comes onto
+ * the plate, is turned on, starts following again, or the stock moves or changes size. Stops
+ * are placed first, then the rest one after another, each clear of those placed before it.
+ * Moving one by hand, where the stock stays, turns its following off. A plate a command brings
+ * in (`before` absent) keeps its fixtures where they are. An unchanged plate keeps its identity.
+ */
+export function withStockHolders(
+  before: Plate | undefined,
+  plate: Plate
+): Plate {
+  if (!before) return plate
+  const stock = stockBox(plate.setup)
+  const previousStock = stockBox(before.setup)
+  const stockStayed = sameBox(previousStock, stock)
+  const previousOf = (instance: FixtureInstance) =>
+    before.setup.fixtures.find((item) => item.id === instance.id)
+  let fixtures = plate.setup.fixtures.map((instance) => {
+    if (!holdsStock(instance)) return instance
+    const previous = previousOf(instance)
+    if (
+      stockStayed &&
+      previous &&
+      previous.enabled &&
+      instance.enabled &&
+      previous.followsStock !== false &&
+      instance.followsStock !== false &&
+      !stayed(previous, instance)
+    )
+      return { ...instance, followsStock: false }
+    return instance
+  })
+  const pending = stock
+    ? fixtures.filter((instance) => {
+        if (!holdsStock(instance)) return false
+        if (!instance.enabled || isLocked(instance)) return false
+        if (instance.followsStock === false) return false
+        const previous = previousOf(instance)
+        return (
+          !previous ||
+          !stockStayed ||
+          !previous.enabled ||
+          previous.followsStock === false
+        )
+      })
+    : []
+  if (stock && pending.length) {
+    const order = [
+      ...pending.filter((instance) => placedStop(instance)),
+      ...pending.filter((instance) => !placedStop(instance)),
+    ]
+    const waiting = new Set(order.map((instance) => instance.id))
+    for (const instance of order) {
+      waiting.delete(instance.id)
+      const obstacles = obstaclesFor(
+        fixtures.filter((item) => item.id !== instance.id),
+        stock,
+        waiting
+      )
+      const previous = previousOf(instance)
+      const heldBefore =
+        previous && previousStock && previous.followsStock !== false
+          ? heldAt(previous, previousStock)
+          : null
+      const others = fixtures.filter(
+        (item) => item.id !== instance.id && !waiting.has(item.id)
+      )
+      const placement = placedStop(instance)
+        ? stopPlacement(plate.setup, instance, stock, obstacles)
+        : holdDownPlacement(
+            { ...plate.setup, fixtures },
+            instance,
+            stock,
+            obstacles,
+            others,
+            heldBefore
+          )
+      if (!placement || samePlacement(placement, instance)) continue
+      fixtures = fixtures.map((item) =>
+        item.id === instance.id ? { ...item, ...placement } : item
+      )
+    }
+  }
+  const changed = fixtures.some(
+    (instance, index) => instance !== plate.setup.fixtures[index]
+  )
+  return changed ? { ...plate, setup: { ...plate.setup, fixtures } } : plate
+}

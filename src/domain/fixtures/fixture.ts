@@ -61,6 +61,39 @@ export type Chuck = {
 }
 
 /**
+ * How a fixture holds the stock down from above (`Fixture.holdsDown`), as a top clamp does: its
+ * steps, each a ledge along one of its edges, `height` over its underside, that rests on the
+ * stock's top edge while the pad behind it stands beside the stock. A step's wall is at `at`
+ * along `axis` of its frame (0 X, 1 Y) and spans `span` across it; its ledge reaches `ledge`
+ * further, the way `facing` says, which is where the stock is. `heel` is where its underside
+ * ends on the other side, along the same axis: the edge it tips on when the stock is taller than
+ * the step. The screw it is held down by goes through its mount points with a `fastener`.
+ */
+export type HoldDown = {
+  readonly steps: readonly {
+    readonly name: string
+    readonly axis: 0 | 1
+    readonly facing: 1 | -1
+    readonly at: number
+    readonly ledge: number
+    readonly height: number
+    readonly span: readonly [number, number]
+    readonly heel: number
+  }[]
+}
+
+/**
+ * A corner the stock is pushed into (`Fixture.stopsStock`), as an L-bracket's: its inner corner
+ * on its underside, and the way from there the stock lies along X and Y of its frame. Its arms
+ * stand `height` high.
+ */
+export type StockStop = {
+  readonly corner: Point3
+  readonly inside: readonly [1 | -1, 1 | -1]
+  readonly height: number
+}
+
+/**
  * A fixture Spinnvill implements: what it is, how it is drawn, where a new plate puts it and
  * the points it mounts by. Each is a class of its own that holds its measurements. A profile
  * holds the definition it gives, which the user may rename or recolour, and each plate a
@@ -120,6 +153,22 @@ export abstract class Fixture {
    * anywhere. A plate places it there when it is added.
    */
   registeredPosition(_anchors: StoredAnchorSetup): Point3 | null {
+    return null
+  }
+
+  /**
+   * How it holds the stock down from above, as a top clamp does (`HoldDown`). Plates place one
+   * on the stock's edge, its screw over a bed hole, while it follows the stock. Null: it does not.
+   */
+  get holdsDown(): HoldDown | null {
+    return null
+  }
+
+  /**
+   * The corner the stock is pushed into, as an L-bracket's (`StockStop`). Plates place one at the
+   * stock's corner where its holes meet the bed's, while it follows the stock. Null: it has none.
+   */
+  get stopsStock(): StockStop | null {
     return null
   }
 

@@ -164,6 +164,93 @@ export const rotaryAxisPresent = setupRule({
   }),
 })
 
+/**
+ * The rules below check stock held down from above by top clamps and pushed into an L-bracket
+ * (design-rules/hold-down-check.ts).
+ */
+
+/** A clamp's slot, and a bracket's holes, over the bed's holes their screws and pins go in. */
+export const clampsBolted = setupRule({
+  id: "clamps-bolted",
+  label: "Clamps over bed holes",
+  description:
+    "A top clamp's slot must be over one of the bed's holes for its screw, and at least two of an L-bracket's holes over the bed's, or they cannot be screwed down.",
+  severity: "warning",
+  explain: () => ({
+    problem: "is not over the bed's holes",
+    advice: "Move it so its slot or holes are over the bed's holes.",
+  }),
+})
+
+/** A top clamp's step rests on the stock's top edge, its wall against the stock's side. */
+export const clampOnStock = setupRule({
+  id: "clamp-on-stock",
+  label: "Clamps on the stock",
+  description:
+    "A top clamp's step must rest on the stock's top edge with its wall against the stock's side: not short of the stock, above its top, or with the stock under its pad.",
+  severity: "warning",
+  explain: () => ({
+    problem: "does not rest on the stock's edge",
+    advice: "Put the clamp's step on the stock's edge.",
+  }),
+})
+
+/**
+ * A top clamp stands no higher above what is under its heel than the limit. Its default, 6.5 mm,
+ * is the 3.5 mm step on 10 mm stock, past which Makera has a shim put under the clamp's end.
+ */
+export const clampHeel = setupRule({
+  id: "clamp-heel",
+  label: "Clamp heel supported",
+  description:
+    "How high a top clamp may stand above what is under its heel: higher, it tips on the stock's edge, and needs a shim under its heel.",
+  severity: "warning",
+  limit: { unit: "mm", min: 0, max: 100, default: 6.5 },
+  explain: () => ({
+    problem: "stands too high above its heel's support",
+    advice: "Put a shim under the clamp's heel, or use a higher step.",
+  }),
+})
+
+/** A top clamp's screw is no further from the stock than from the clamp's heel. */
+export const clampLever = setupRule({
+  id: "clamp-lever",
+  label: "Clamp screw near the stock",
+  description:
+    "A top clamp's screw must be at least as near the stock as the clamp's heel, so most of its force presses on the stock rather than the bed.",
+  severity: "warning",
+  explain: () => ({
+    problem: "has its screw nearer its heel than the stock",
+    advice: "Move the clamp so its screw is in a hole nearer the stock.",
+  }),
+})
+
+/** Stock held down by top clamps has two at least, on two of its sides. */
+export const stockClampedSides = setupRule({
+  id: "stock-clamped-sides",
+  label: "Clamped on two sides",
+  description:
+    "Stock held down with top clamps needs at least two, on different sides, or it can lift and turn about the one side held.",
+  severity: "warning",
+  explain: () => ({
+    problem: "is held down on one side only",
+    advice: "Add a top clamp on another side of the stock.",
+  }),
+})
+
+/** Stock is pushed into an L-bracket's corner, against both its arms. */
+export const stockInBracket = setupRule({
+  id: "stock-in-bracket",
+  label: "Stock against the L-bracket",
+  description:
+    "Stock must be pushed into an L-bracket's inner corner, against both arms: the bracket is what it is lined up and kept from sliding by.",
+  severity: "warning",
+  explain: () => ({
+    problem: "is not in the L-bracket's corner",
+    advice: "Push the stock into the bracket's inner corner.",
+  }),
+})
+
 /** The rules a plate's setup is checked against, whatever its machine. */
 export const SETUP_RULES: readonly StageRule<"move">[] = [
   setupOverlap,
@@ -175,4 +262,10 @@ export const SETUP_RULES: readonly StageRule<"move">[] = [
   movesClearFixtures,
   stockSwingsClear,
   rotaryAxisPresent,
+  clampsBolted,
+  clampOnStock,
+  clampHeel,
+  clampLever,
+  stockClampedSides,
+  stockInBracket,
 ]
