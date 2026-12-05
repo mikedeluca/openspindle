@@ -178,8 +178,7 @@ export function SquareFace({ plate }: { plate: Plate }) {
           onValueChange={setChosenId}
         />
         <FieldDescription>
-          A probe that touches along Z, in T0. The 3D probe is not offered:
-          whether the machine's Z probe runs with it is not yet checked.
+          The wired probe changes to T0, the 3D probe to T9999.
         </FieldDescription>
       </Field>
       {square.isPending ? (

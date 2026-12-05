@@ -1,4 +1,4 @@
-import { PROBE_TOOL } from "@/domain/tools/tool-table"
+import { PROBE_3D_TOOL, PROBE_TOOL } from "@/domain/tools/tool-table"
 import { probeProfile } from "@/domain/tools/tool"
 import type { Tool } from "@/domain/tools/tool"
 import type { Plate } from "@/domain/plate/plate"
@@ -24,17 +24,17 @@ const ONE_FACE = 1
 /** How far the touches are from the axis, as a share of the stock's half width or height. */
 const SPREAD = 0.3
 
-/** The library's probes that can square the stock: those that touch along Z only. */
+/** The library's probes that can square the stock: any that touches along Z, which all do. */
 export const squaringProbes = (library: readonly Tool[]) =>
-  library.filter((tool) => probeProfile(tool)?.touch === "z")
+  library.filter((tool) => probeProfile(tool) !== null)
 
 /** Where squaring touches, in work coordinates: three points across the axis on the stock's top. */
 export type SquareFacePlan = {
   readonly origin: MachineOrigin
   /**
-   * The tool number of the probe that touches: one that touches along Z only (the Makera Wired
-   * Probe), in the number the Z1 takes it in (`PROBE_TOOL`). Whether the firmware's Z probe runs
-   * with the 3D probe in T9999 is not known, so squaring does not take it.
+   * The tool number of the probe that touches, in the number the Z1 takes it in: a probe that
+   * touches along Z only (the Makera Wired Probe) in T0, the 3D probe in T9999. Since 1.1.4
+   * (ATCHandler, 2026-10-08) the firmware's Z probe runs with either without changing tools.
    */
   readonly probe: number
   /** Work X of the touches, halfway along the stock. */
@@ -64,7 +64,7 @@ export function squareFacePlan(
     return {
       ok: false,
       reason:
-        "Squaring needs a probe that touches along Z, such as the Makera Wired Probe: add one to the tool library.",
+        "Squaring needs a probe: add the Makera Wired Probe or 3D probe to the tool library.",
     }
   const origin = workOriginOnMachine(setup)
   if (!origin)
@@ -85,7 +85,12 @@ export function squareFacePlan(
   )
   return {
     ok: true,
-    plan: { origin, probe: PROBE_TOOL, x, ys: [-spread, 0, spread] },
+    plan: {
+      origin,
+      probe: probeProfile(probe)?.touch === "xyz" ? PROBE_3D_TOOL : PROBE_TOOL,
+      x,
+      ys: [-spread, 0, spread],
+    },
   }
 }
 
