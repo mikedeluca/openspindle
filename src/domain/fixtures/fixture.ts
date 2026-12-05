@@ -7,6 +7,7 @@ import type {
 import type { Point3 } from "@/domain/nc/gcode"
 import type { MountPoint } from "@/domain/fixtures/mount-points"
 import type { Finish } from "./machine-bed"
+import type { StoredAnchorSetup } from "@/domain/anchors/stored-anchors"
 
 /**
  * How a fixture clamps the stock (`Fixture.clamping`): its clamping faces, each at `at` along
@@ -89,6 +90,15 @@ export abstract class Fixture {
    * workholding checks measure the stock's grip against the faces. Null: it does not clamp.
    */
   readonly clamping: Clamping | null = null
+
+  /**
+   * Where the machine's configuration has it on the bed, by the plate's anchors, as a machine
+   * keeps its 4th axis module where its own probing expects it; null for a fixture placed
+   * anywhere. A plate places it there when it is added.
+   */
+  registeredPosition(_anchors: StoredAnchorSetup): Point3 | null {
+    return null
+  }
 
   /** The definition a profile holds for it. */
   definition(): FixtureDefinition {

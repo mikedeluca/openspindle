@@ -1,4 +1,5 @@
 import type { FixtureBounds, FixtureModel } from "@/domain/fixtures/definitions"
+import type { StoredAnchorSetup } from "@/domain/anchors/stored-anchors"
 import type { Point3 } from "@/domain/nc/gcode"
 import { boxBottomPoints } from "@/domain/fixtures/mount-points"
 import type { MountPoint } from "@/domain/fixtures/mount-points"
@@ -33,6 +34,24 @@ const STEPS = [
 ] as const
 /** The live centre's point, where the tailstock's frame has its origin. */
 const CENTRE = 185.19
+/** The aluminium bed's top, which the module stands on with the MDF bed taken off. */
+const ALUMINIUM_BED = -6
+
+/**
+ * Where the Z1's configuration has its 4th axis module from Anchor 1 as the firmware ships
+ * (`coordinate.rotation_offset_x`, `_y`, `_z` in configZ1.default): the X its chuck seats the
+ * stock at, its rotation axis's Y, and how far above the axis its Z probe for the 4th axis
+ * (M495 without F) touches the chuck's body, 3 mm behind that X.
+ */
+export const Z1_ROTARY = [12, 85.5, 23] as const
+
+/** Where a device's configuration has the module, else where the firmware ships it. */
+const rotaryOf = (anchors: StoredAnchorSetup) => anchors.rotary ?? Z1_ROTARY
+
+/** The module's frame on the bed, its chuck's seat and axis where `rotary` has them. */
+function moduleAt([seatX, axisY]: readonly number[]): Point3 {
+  return [seatX - BODY_FACE, axisY - AXIS_Y, ALUMINIUM_BED]
+}
 
 /**
  * The module as solid boxes in its frame, measured from its model to about a millimetre: the
@@ -87,7 +106,7 @@ export class Z1FourthAxis extends Fixture {
   readonly name: string
   readonly kind = "rotary"
   readonly color = "#737b85"
-  readonly defaultPosition: Point3 = [88, 88, 0]
+  readonly defaultPosition: Point3 = moduleAt(Z1_ROTARY)
   readonly model: FixtureModel
   readonly mountPoints: readonly MountPoint[]
   /** Its chuck holds the stock's end, its seats looking +X along the axis; it does not move. */
@@ -150,6 +169,17 @@ export class Z1FourthAxis extends Fixture {
   override get solids() {
     return SOLIDS
   }
+
+  /** It stands where the machine's configuration has it (`Z1_ROTARY`). */
+  override registeredPosition(anchors: StoredAnchorSetup): Point3 {
+    return moduleAt(rotaryOf(anchors))
+  }
+}
+
+/** The tailstock's frame on the bed, on the module's rail, its centre where it stands by default. */
+function tailstockAt(rotary: readonly number[]): Point3 {
+  const [x, y, z] = moduleAt(rotary)
+  return [x + CENTRE + OFFSET[0], y + AXIS_Y, z + AXIS_Z]
 }
 
 /**
@@ -164,12 +194,8 @@ export class Z1FourthAxisTailstock extends Fixture {
   readonly name = "4th axis tailstock"
   readonly kind = "rotary"
   readonly color = "#737b85"
-  /** Where it stands on the module where that stands by default. */
-  readonly defaultPosition: Point3 = [
-    88 + CENTRE + OFFSET[0],
-    88 + AXIS_Y,
-    AXIS_Z,
-  ]
+  /** On the module's rail, where the module stands by default. */
+  readonly defaultPosition: Point3 = tailstockAt(Z1_ROTARY)
   readonly model: FixtureModel = {
     source: {
       kind: "bundled",
@@ -190,6 +216,11 @@ export class Z1FourthAxisTailstock extends Fixture {
     closes: true,
     span: [0, 0],
     faces: [{ at: 0, from: 0, to: 0, depth: 0 }],
+  }
+
+  /** On the module's rail, where the machine's configuration has the module; it closes from there. */
+  override registeredPosition(anchors: StoredAnchorSetup): Point3 {
+    return tailstockAt(rotaryOf(anchors))
   }
 
   override get solids(): readonly FixtureBounds[] {

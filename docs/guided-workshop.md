@@ -6,7 +6,7 @@ The Prepare toolbar offers Guided setup, Facing wizard and Reusable processes. C
 
 ## Guided setup
 
-Move between Stock, Workholding, Work zero, Tools and Review. These steps use the existing setup controls; edits immediately change the project and can be undone. Closing the guide keeps them. Stock placement and work zero are in bed millimetres. Work zero must match the CAM origin; choosing it in the model does not probe physical work Z. Plates with a touch-off operation keep work Z on stock top, so the guide locks that field and disables bottom-origin choices. Modeled fixtures do not confirm actual clamping.
+Move between Stock, Workholding, Work zero, Tools and Review, with **4th axis** after Workholding on a plate with a 4th axis module: which way its chuck's jaws are on (the module with its jaws as shipped, or reversed), the stock's end seated on the chuck (**Place on fixture point**), the tailstock added where the plate has none, which closes on the stock's other end, **Work zero on the axis at the stock's end**, and the probing operations, whose Z surface is the 4th axis probe ([probing](probing.md#the-4th-axis)); its explanation lists what to do on the machine: the MDF bed off, the module on the aluminium bed and plugged in, and homing with it plugged in. These steps use the existing setup controls; edits immediately change the project and can be undone. Closing the guide keeps them. Stock placement and work zero are in bed millimetres. Work zero must match the CAM origin; choosing it in the model does not probe physical work Z. Plates with a touch-off operation keep work Z on stock top, so the guide locks that field and disables bottom-origin choices. Modeled fixtures do not confirm actual clamping.
 
 ## Facing and cutting data
 

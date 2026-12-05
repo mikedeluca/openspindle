@@ -1,3 +1,4 @@
+import type { StoredAnchorSetup } from "@/domain/anchors/stored-anchors"
 import { machineId } from "@/machine/contract"
 import {
   boxCorners,
@@ -214,3 +215,16 @@ export function definitionFinish(definition: FixtureDefinition): SurfaceFinish {
 
 /** How a fixture of a metal kind is drawn without a finish or material of its own. */
 const FIXTURE_METAL: SurfaceFinish = { metalness: 0.5, roughness: 0.55 }
+
+/**
+ * Where the machine's configuration has a fixture on the bed, by a plate's anchors: its bundled
+ * fixture's (`Fixture.registeredPosition`); null for one placed anywhere.
+ */
+export function fixtureRegisteredPosition(
+  model: FixtureModel | null | undefined,
+  anchors: StoredAnchorSetup
+) {
+  const fixture =
+    model?.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  return fixture?.registeredPosition(anchors) ?? null
+}

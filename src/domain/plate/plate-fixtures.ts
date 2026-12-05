@@ -1,4 +1,8 @@
 import {
+  fixtureRegisteredPosition,
+  kitForSetup,
+} from "@/domain/fixtures/catalog"
+import {
   FIXTURE_LIMIT,
   isBedKind,
   isLocked,
@@ -105,7 +109,13 @@ export function addFixture(
   if (isBedKind(fixture.definition.kind)) return withBed(setup, fixture)
   if (setup.fixtures.some((item) => item.id === fixture.id)) return fail(HELD)
   if (setup.fixtures.length >= FIXTURE_LIMIT) return fail(FULL)
-  return ok(withFixtures(setup, [...setup.fixtures, fixture]))
+  // A fixture the machine keeps in one place, such as its 4th axis module, goes there.
+  const registered = fixtureRegisteredPosition(
+    fixture.definition.model,
+    setup.anchors ?? kitForSetup(setup).factoryAnchors(setup.deviceId)
+  )
+  const placed = registered ? { ...fixture, position: registered } : fixture
+  return ok(withFixtures(setup, [...setup.fixtures, placed]))
 }
 
 /** The setup without a fixture; a locked one stays until it is unlocked. */
