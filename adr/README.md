@@ -7,6 +7,7 @@ This directory records proposed and accepted design decisions that affect Spinnv
 | ADR | Status | Topic |
 | --- | --- | --- |
 | [0001](0001-reliable-z1-connection-and-usb-transport.md) | Proposed | Reliable Makera Z1 connections, USB serial transport, status health, reconnection and job safety |
+| [0002](0002-collets-bushings-and-probe-parts.md) | Proposed | Collets, bushings and probe parts the user owns, and warnings for what a job needs |
 
 ## Conventions
 
