@@ -6,7 +6,7 @@ The Prepare toolbar offers Guided setup, Facing wizard and Reusable processes. C
 
 ## Guided setup
 
-Move between Stock, Workholding, Work zero, Tools and Review, with **4th axis** after Workholding on a plate with a 4th axis module: which way its chuck's jaws are on (the module with its jaws as shipped, or reversed), the stock's end seated on the chuck (**Place on fixture point**), the tailstock added where the plate has none, which closes on the stock's other end, **Work zero on the axis at the stock's end**, and the probing operations, whose Z surface is the 4th axis probe ([probing](probing.md#the-4th-axis)); its explanation lists what to do on the machine: the MDF bed off, the module on the aluminium bed and plugged in, and homing with it plugged in. These steps use the existing setup controls; edits immediately change the project and can be undone. Closing the guide keeps them. Stock placement and work zero are in bed millimetres. Work zero must match the CAM origin; choosing it in the model does not probe physical work Z. Plates with a touch-off operation keep work Z on stock top, so the guide locks that field and disables bottom-origin choices. Modeled fixtures do not confirm actual clamping.
+Move between Stock, Workholding, Work zero, Tools and Review, with **4th axis** after Workholding on a plate with a 4th axis module: which way its chuck's jaws are on (the module with its jaws as shipped, or reversed), the stock's end seated on the chuck (**Place on fixture point**), the tailstock added where the plate has none, which closes on the stock's other end, **Work zero on the axis at the stock's end**, **Square the stock and zero the 4th axis** ([probing](probing.md#squaring-the-stock-on-the-4th-axis)), and the probing operations, whose Z surface is the 4th axis probe ([probing](probing.md#the-4th-axis)); its explanation lists what to do on the machine: the MDF bed off, the module on the aluminium bed and plugged in, and homing with it plugged in. These steps use the existing setup controls; edits immediately change the project and can be undone. Closing the guide keeps them. Stock placement and work zero are in bed millimetres. Work zero must match the CAM origin; choosing it in the model does not probe physical work Z. Plates with a touch-off operation keep work Z on stock top, so the guide locks that field and disables bottom-origin choices. Modeled fixtures do not confirm actual clamping.
 
 ## Facing and cutting data
 
@@ -78,7 +78,6 @@ Job remembers Show removal and layer and operation visibility when you switch
 tabs during the session. The circular arrow in the Layers menu restores default
 visibility. Operation colours are saved separately with the project.
 
-
 ## Finished model and material
 
 Prepare → **Finished model and material** imports STEP (millimetres, Z up) or GLB (glTF metres, Y up) as the desired finished part. Authored coordinates are retained; nothing is automatically centred. The placement fields translate, rotate (XYZ Euler degrees), and uniformly scale the reference relative to the plate's NC work zero. They never change the program, stock placement or physical zero. Import is limited to 100,000 triangles and 32 parts. Imported meshes are self-contained and persist with the project, including Undo/Redo. They are separate from fixture models and cannot grant collision or setup checks.
@@ -111,10 +110,8 @@ The feeds and speeds calculator in Facing and Patterns takes cutting speed and c
 
 Prepare, Job and Facing remember the shared orbit, pan and zoom while switching tabs. Patterns remembers its own close-up camera. The previous frame stays visible until the destination viewer paints.
 
-
 ### Material removal engines
 
 **Settings → General → Material removal engine** switches Job and Patterns between **Height field** (default) and **Volume (experimental)**. Volume models a solid at the selected resolution using cell centres and finite cutting lengths. It merges adjacent exposed faces into rectangles and reuses unchanged blocks during playback. Diagonal edges can show steps, and shallow details can disappear between samples. Volume currently supports the same linear-motion flat cutter and V-bit inputs as Height field. Model deviation remains available in Height field. A volume budget error can be resolved by selecting a lower resolution or switching engines. The browser monitor uses Height field.
-
 
 In **Tool library → Geometry**, amber marks identify incomplete dimensions used by stock removal. Flat cutters need a cutting diameter and flute length. Tapered engraving tools also need a tip diameter and either an included point angle or a taper half-angle. When the published diameter describes the tip, the preview uses the documented outer cutting diameter or engraving shoulder. The bundled Fusion presets named Aluminum or Aluminium count as aluminium recipes when the material selector is blank, including in existing project tools. Presets with explicitly selected materials retain that selection.

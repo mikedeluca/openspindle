@@ -14,6 +14,7 @@ import {
 } from "@/features/prepare/fixtures/plate-fixtures"
 import { StockPlacementFields } from "@/features/prepare/inspector/setup-fields"
 import { openDialog } from "@/features/shell/dialogs"
+import { SquareFace } from "./square-face"
 
 /** A rotary fixture that holds the stock's end: a chuck if it stays put, a tailstock if it closes. */
 function endHold(definition: Pick<FixtureDefinition, "kind" | "model">) {
@@ -31,8 +32,9 @@ export const hasRotary = (plate: Plate) =>
 
 /**
  * The guided setup's 4th axis step: which chuck, its jaws as they are on, holds the stock;
- * seating the stock on it; the tailstock brought up to its other end; and work zero on the
- * rotation axis at the stock's end, which the 4th axis probe sets.
+ * seating the stock on it; the tailstock brought up to its other end; work zero on the
+ * rotation axis at the stock's end; and squaring the stock (`SquareFace`), which turns A until
+ * its top is level and sets A0 there and work Z0 on the axis.
  */
 export function RotarySetup({
   plate,
@@ -110,6 +112,7 @@ export function RotarySetup({
       >
         Work zero on the axis at the stock's end
       </Button>
+      <SquareFace plate={plate} />
       <Button variant="outline" onClick={() => openDialog({ kind: "probing" })}>
         Choose a probing operation
       </Button>
