@@ -4,7 +4,7 @@ import type { Point3 } from "@/domain/nc/gcode"
 import { boxBottomPoints } from "@/domain/fixtures/mount-points"
 import type { MountPoint } from "@/domain/fixtures/mount-points"
 import { Fixture } from "../fixture"
-import type { Clamping } from "../fixture"
+import type { Chuck, Clamping } from "../fixture"
 
 /*
  * Spinnvill's models of Makera's Z1 4th axis module are split from Makera's own model of it
@@ -32,6 +32,21 @@ const STEPS = [
   { id: "middle", name: "middle", seat: toFrame(41.9) },
   { id: "outer", name: "outer", seat: toFrame(46.9) },
 ] as const
+/**
+ * The chuck's four jaws, on +Y, +Z, −Y and −Z of the axis: the way each slides, and how far from
+ * the axis its flat inner face is as Makera draws it, which holds the stock as its jaws are
+ * shipped. Reversed, the same jaw holds it on its steps, about 8 mm further out for each step
+ * from the body.
+ */
+const JAW_SLIDES: readonly Point3[] = [
+  [0, 1, 0],
+  [0, 0, 1],
+  [0, -1, 0],
+  [0, 0, -1],
+]
+const JAW_FACES = [6.21, 6.18, 6.19, 6.13]
+const STEP_RISE = [0, 7.93, 15.94]
+
 /** The live centre's point, where the tailstock's frame has its origin. */
 const CENTRE = 185.19
 /** The aluminium bed's top, which the module stands on with the MDF bed taken off. */
@@ -111,6 +126,8 @@ export class Z1FourthAxis extends Fixture {
   readonly mountPoints: readonly MountPoint[]
   /** Its chuck holds the stock's end, its seats looking +X along the axis; it does not move. */
   override readonly clamping: Clamping
+  /** Its jaws, drawn on their own, which close on the stock. */
+  override readonly chuck: Chuck
 
   constructor(readonly jaws: ChuckJaws = "normal") {
     super()
@@ -151,6 +168,25 @@ export class Z1FourthAxis extends Fixture {
             seat,
             depth: (STEPS[index + 1]?.seat ?? JAW_FRONT) - seat,
           }))
+    const named = jaws === "normal" ? "jaw" : "reversed-jaw"
+    this.chuck = {
+      axis: [AXIS_Y, AXIS_Z],
+      jaws: JAW_SLIDES.map((slide, index) => ({
+        source: {
+          kind: "bundled",
+          url: `/models/makera-z1-fourth-axis-${named}-${index}.glb`,
+        },
+        slide,
+        steps:
+          jaws === "normal"
+            ? [{ from: BODY_FACE, to: JAW_FRONT, radius: JAW_FACES[index] }]
+            : STEPS.map(({ seat }, step) => ({
+                from: seat,
+                to: STEPS[step + 1]?.seat ?? JAW_FRONT,
+                radius: JAW_FACES[index] + STEP_RISE[step],
+              })),
+      })),
+    }
     this.clamping = {
       holds: "end",
       axis: 0,

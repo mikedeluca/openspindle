@@ -1,4 +1,4 @@
-import { fixtureModelClamping } from "../fixtures/catalog"
+import { fixtureModelChuck, fixtureModelClamping } from "../fixtures/catalog"
 import { fixturePointOnBed, namedFixtures } from "../fixtures/definitions"
 import type { FixtureInstance } from "../fixtures/definitions"
 import { placedSolids } from "../fixtures/solids"
@@ -190,4 +190,49 @@ export function workRotaryAxis(
   const axis = plateRotaryAxis(setup.fixtures)
   if (!axis?.along) return null
   return { y: axis.y - setup.workOrigin[1], z: axis.z - setup.workOrigin[2] }
+}
+
+const dot = (a: readonly number[], b: readonly number[]) =>
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+/**
+ * How far each jaw of a fixture's chuck slides from where its model draws it to meet the
+ * plate's stock, mm along its slide (negative closing towards the axis): each jaw by itself, as
+ * a four-jaw chuck's do, to the stock's furthest face from the axis on its side, over the steps
+ * of its grip the stock reaches into. A jaw stays where it is drawn while the stock is not in
+ * its grip. Empty for a fixture without a chuck.
+ */
+export function jawTravel(
+  instance: FixtureInstance,
+  setup: Pick<PlateSetup, "stock" | "stockAnchor">
+): number[] {
+  const { model } = instance.definition
+  const chuck = model ? fixtureModelChuck(model) : null
+  if (!chuck) return []
+  const box = stockBox(setup)
+  if (!box) return chuck.jaws.map(() => 0)
+  const [y, z] = chuck.axis
+  const origin = fixturePointOnBed(instance, [0, y, z])
+  const direction = (vector: Point3) =>
+    fixturePointOnBed(instance, [vector[0], y + vector[1], z + vector[2]]).map(
+      (value, axis) => value - origin[axis]
+    )
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((index) =>
+    [0, 1, 2].map(
+      (axis) =>
+        ((index >> axis) & 1 ? box.max[axis] : box.min[axis]) - origin[axis]
+    )
+  )
+  const along = direction([1, 0, 0])
+  const reach = corners.map((corner) => dot(corner, along))
+  const [near, far] = [Math.min(...reach), Math.max(...reach)]
+  return chuck.jaws.map((jaw) => {
+    const slide = direction(jaw.slide)
+    const extent = Math.max(...corners.map((corner) => dot(corner, slide)))
+    const held = jaw.steps.filter(
+      (step) => near < step.to - CONTACT && far > step.from + CONTACT
+    )
+    if (!held.length || extent <= 0) return 0
+    return Math.max(...held.map((step) => extent - step.radius))
+  })
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Splits Makera's own model of the Z1 4th axis module into the parts Spinnvill draws as fixtures of
-their own: the module (headstock, base, rail and chuck) with its four jaws as Makera draws them,
-the same with its jaws reversed, and the tailstock, which slides along the rail. Writes one STEP
+Splits Makera's own model of the Z1 4th axis module into the parts Spinnvill draws: the module
+(headstock, base, rail and chuck body), its four jaws each on their own, as Makera draws them and
+reversed, which slide onto the stock, and the tailstock, which slides along the rail. Writes one STEP
 file for each into out/makera-z1-fourth-axis/ (not committed: they are Makera's geometry);
 scripts/z1-fourth-axis.mjs turns them into the bundled models:
 
@@ -105,6 +105,16 @@ def export(name, solids):
     cq.exporters.export(shape, os.path.join(OUT, f"{name}.step"))
 
 
+def by_direction(jaws):
+    """The jaws in the order their fixtures name them: on +Y, +Z, -Y and -Z of the axis."""
+    def key(jaw):
+        centre = jaw.Center()
+        if abs(centre.y) > abs(centre.z):
+            return 0 if centre.y > 0 else 2
+        return 1 if centre.z > 0 else 3
+    return sorted(jaws, key=key)
+
+
 def main():
     source = sys.argv[1] if len(sys.argv) > 1 else SOURCE
     parts = solids_by_name(source, [MODULE, CHUCK, TAILSTOCK])
@@ -114,8 +124,13 @@ def main():
     if len(jaws) != 4:
         sys.exit(f"Expected four jaws, found {len(jaws)}.")
     os.makedirs(OUT, exist_ok=True)
-    export("makera-z1-fourth-axis", parts[MODULE] + body + jaws)
-    export("makera-z1-fourth-axis-reversed-jaws", parts[MODULE] + body + [reversed_jaw(jaw) for jaw in jaws])
+    # The module without its jaws, under each name its fixtures load it by, and each jaw on its
+    # own, which slides onto the stock.
+    export("makera-z1-fourth-axis", parts[MODULE] + body)
+    export("makera-z1-fourth-axis-reversed-jaws", parts[MODULE] + body)
+    for index, jaw in enumerate(by_direction(jaws)):
+        export(f"makera-z1-fourth-axis-jaw-{index}", [jaw])
+        export(f"makera-z1-fourth-axis-reversed-jaw-{index}", [reversed_jaw(jaw)])
     export("makera-z1-fourth-axis-tailstock", parts[TAILSTOCK])
 
 

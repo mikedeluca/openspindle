@@ -2,6 +2,7 @@ import type {
   FixtureBounds,
   FixtureDefinition,
   FixtureKind,
+  FixtureMeshSource,
   FixtureModel,
 } from "@/domain/fixtures/definitions"
 import type { Point3 } from "@/domain/nc/gcode"
@@ -36,6 +37,26 @@ export type Clamping = {
     readonly from: number
     readonly to: number
     readonly depth?: number
+  }[]
+}
+
+/**
+ * A chuck's jaws, which slide out from its rotation axis onto the stock (the axis runs along X
+ * of the fixture's frame through `axis`, its Y and Z). Each jaw is a model of its own, in the
+ * same frame as the fixture's, drawn where it is at rest; it slides along `slide` (a unit
+ * direction from the axis) until its grip meets the stock. Its grip is its steps along the axis,
+ * each the stretch of X it holds over and how far from the axis it is at rest.
+ */
+export type Chuck = {
+  readonly axis: readonly [number, number]
+  readonly jaws: readonly {
+    readonly source: FixtureMeshSource
+    readonly slide: Point3
+    readonly steps: readonly {
+      readonly from: number
+      readonly to: number
+      readonly radius: number
+    }[]
   }[]
 }
 
@@ -90,6 +111,8 @@ export abstract class Fixture {
    * workholding checks measure the stock's grip against the faces. Null: it does not clamp.
    */
   readonly clamping: Clamping | null = null
+  /** Its chuck's jaws, which close on the stock; null for a fixture without them. */
+  readonly chuck: Chuck | null = null
 
   /**
    * Where the machine's configuration has it on the bed, by the plate's anchors, as a machine

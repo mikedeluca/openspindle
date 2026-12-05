@@ -29,7 +29,28 @@ const options = {
   linearDeflection: 0.06,
   angularDeflection: 0.3,
 }
-const MODULE_BOX = { min: [-48, -71, -45], max: [232.31, 31.74, 31.71] }
+const MODULE_BOX = { min: [-48, -71, -45], max: [232.31, 26, 26] }
+/** Each jaw's box, on +Y, +Z, -Y and -Z of the axis, as Makera draws it and reversed alike. */
+const JAW_BOXES = [
+  { min: [20.9, 6.21, -4.75], max: [51.9, 31.74, 5.66] },
+  { min: [20.9, -5.66, 6.18], max: [51.9, 4.75, 31.71] },
+  { min: [20.5, -31.72, -5.66], max: [51.9, -6.19, 4.75] },
+  { min: [20.5, -4.75, -31.66], max: [51.9, 5.66, -6.13] },
+]
+const JAWS = JAW_BOXES.flatMap((expected, index) => [
+  {
+    name: `makera-z1-fourth-axis-jaw-${index}`,
+    title: `Makera Z1 4th axis jaw ${index + 1}`,
+    expected,
+    color: [0.45, 0.48, 0.52],
+  },
+  {
+    name: `makera-z1-fourth-axis-reversed-jaw-${index}`,
+    title: `Makera Z1 4th axis jaw ${index + 1}, reversed`,
+    expected,
+    color: [0.45, 0.48, 0.52],
+  },
+])
 const MODELS = [
   {
     name: "makera-z1-fourth-axis",
@@ -39,7 +60,7 @@ const MODELS = [
   },
   {
     name: "makera-z1-fourth-axis-reversed-jaws",
-    title: "Makera Z1 4th axis module, reversed jaws",
+    title: "Makera Z1 4th axis module, for reversed jaws",
     expected: MODULE_BOX,
     color: [0.45, 0.48, 0.52],
   },
@@ -49,6 +70,7 @@ const MODELS = [
     expected: { min: [185.19, -26, -39.5], max: [219.11, 26, 17.5] },
     color: [0.45, 0.48, 0.52],
   },
+  ...JAWS,
 ]
 
 function bounds(array) {

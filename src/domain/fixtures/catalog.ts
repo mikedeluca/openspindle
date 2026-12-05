@@ -17,7 +17,7 @@ import type {
 import { boxMountPoints } from "@/domain/fixtures/mount-points"
 import type { Point3 } from "@/domain/primitives"
 import type { MountPoint } from "@/domain/fixtures/mount-points"
-import type { Clamping, Fixture } from "./fixture"
+import type { Chuck, Clamping, Fixture } from "./fixture"
 import type { FixtureKit } from "./fixture-kit"
 import { MakeraZ1 } from "./makera-z1/makera-z1"
 
@@ -99,6 +99,24 @@ export function fixtureModelMountPoints(
     model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
   if (!fixture) return boxMountPoints(model.bounds)
   return inModelFrame(fixture.mountPoints, fixture.model, model)
+}
+
+/**
+ * The chuck of the fixture whose bundled model a model draws, its jaws in the model's frame;
+ * null for any other model, or one a definition gave another origin or turned.
+ */
+export function fixtureModelChuck(model: FixtureModel): Chuck | null {
+  const fixture =
+    model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  if (!fixture?.chuck) return null
+  const same = (a?: readonly number[], b?: readonly number[]) =>
+    (a ?? [0, 0, 0]).every((value, axis) => value === (b ?? [0, 0, 0])[axis])
+  if (
+    !same(model.offset, fixture.model.offset) ||
+    !same(model.orientation, fixture.model.orientation)
+  )
+    return null
+  return fixture.chuck
 }
 
 /**
