@@ -20,8 +20,18 @@ const JAW_WIDTH = 100.24
 /** The fixed jaw's clamping face, from the body's left end, and its jaw's height above the bed. */
 const FIXED_FACE = 36.95
 const JAW_TOP = 35.08
-/** Each jaw's top 2.92 mm is set back 1.92 mm from its clamping face. */
+/** A stepped jaw plate's top 2.92 mm is set back 1.92 mm from its clamping face. */
 const FACE_TOP = 32.16
+
+/**
+ * Which pair of jaw plates the vise has on: Makera ships stepped plates, whose step thin stock
+ * stands on, and flat ones, the same size.
+ */
+export type JawPlates = "stepped" | "flat"
+const PLATES: Record<JawPlates, { suffix: string; name: string }> = {
+  stepped: { suffix: "", name: "" },
+  flat: { suffix: "-flat", name: ", flat jaws" },
+}
 
 const toBody = ([x, y]: HoleXY): HoleXY => [
   x - BODY_ON_BED[0],
@@ -59,8 +69,8 @@ const JAW_BACK = MIDDLE + JAW_WIDTH / 2
  * the top of the face.
  */
 export class Z1LowProfileVise extends Fixture {
-  readonly id = "z1-low-profile-vise"
-  readonly name = "Low-profile vise"
+  readonly id: string
+  readonly name: string
   readonly kind = "vise"
   readonly color = MACHINED_ALUMINIUM.color
   override readonly finish = MACHINED_ALUMINIUM
@@ -70,35 +80,63 @@ export class Z1LowProfileVise extends Fixture {
     BODY_ON_BED[1] + 88,
     -6,
   ]
-  readonly model: FixtureModel = {
-    source: { kind: "bundled", url: "/models/makera-z1-low-profile-vise.glb" },
-    bounds: { min: [0, 0, 0], max: [BODY[0], BODY[1], JAW_TOP] },
-    offset: [0, 0, 0],
+  readonly model: FixtureModel
+  readonly mountPoints: readonly MountPoint[]
+
+  constructor(readonly plates: JawPlates = "stepped") {
+    super()
+    const { suffix, name } = PLATES[plates]
+    this.id = `z1-low-profile-vise${suffix}`
+    this.name = `Low-profile vise${name}`
+    this.model = {
+      source: {
+        kind: "bundled",
+        url: `/models/makera-z1-low-profile-vise${suffix}.glb`,
+      },
+      bounds: { min: [0, 0, 0], max: [BODY[0], BODY[1], JAW_TOP] },
+      offset: [0, 0, 0],
+    }
+    this.mountPoints = [
+      ...holePoints("pin", "Pin hole", PIN_HOLES, 0),
+      ...holePoints("screw", "Screw hole", SCREW_HOLES, 0),
+      ...jawFacePoints(
+        "fixed-jaw",
+        "Fixed jaw",
+        FIXED_FACE,
+        MIDDLE,
+        BODY[2],
+        plates
+      ),
+    ]
   }
-  readonly mountPoints: readonly MountPoint[] = [
-    ...holePoints("pin", "Pin hole", PIN_HOLES, 0),
-    ...holePoints("screw", "Screw hole", SCREW_HOLES, 0),
-    ...jawFacePoints("fixed-jaw", "Fixed jaw", FIXED_FACE, MIDDLE, BODY[2]),
-  ]
 
   override get solids(): readonly FixtureBounds[] {
     return [
       // The body to its ledges, and its ridge.
       { min: [0, 0, 0], max: [BODY[0], BODY[1], 12.08] },
       { min: [0, 10.86, 12.08], max: [BODY[0], BODY[1] - 10.86, BODY[2]] },
-      // The fixed jaw's block, then its plate to the set-back top.
+      // The fixed jaw's block, then its plate (a stepped one to its set-back top).
       {
         min: [0, JAW_FRONT, BODY[2]],
         max: [24.95, JAW_BACK, BODY[2] + 11.37],
       },
-      {
-        min: [24.95, JAW_FRONT, BODY[2]],
-        max: [FIXED_FACE, JAW_BACK, FACE_TOP],
-      },
-      {
-        min: [24.95, JAW_FRONT, FACE_TOP],
-        max: [FIXED_FACE - 1.92, JAW_BACK, JAW_TOP],
-      },
+      ...(this.plates === "stepped"
+        ? [
+            {
+              min: [24.95, JAW_FRONT, BODY[2]],
+              max: [FIXED_FACE, JAW_BACK, FACE_TOP],
+            } satisfies FixtureBounds,
+            {
+              min: [24.95, JAW_FRONT, FACE_TOP],
+              max: [FIXED_FACE - 1.92, JAW_BACK, JAW_TOP],
+            } satisfies FixtureBounds,
+          ]
+        : [
+            {
+              min: [24.95, JAW_FRONT, BODY[2]],
+              max: [FIXED_FACE, JAW_BACK, JAW_TOP],
+            } satisfies FixtureBounds,
+          ]),
     ]
   }
 }
@@ -111,8 +149,8 @@ export class Z1LowProfileVise extends Fixture {
  * the fixed jaw's. Its points are on its clamping face, like the fixed jaw's.
  */
 export class Z1LowProfileViseJaw extends Fixture {
-  readonly id = "z1-low-profile-vise-jaw"
-  readonly name = "Low-profile vise jaw"
+  readonly id: string
+  readonly name: string
   readonly kind = "vise"
   readonly color = MACHINED_ALUMINIUM.color
   override readonly finish = MACHINED_ALUMINIUM
@@ -122,31 +160,49 @@ export class Z1LowProfileViseJaw extends Fixture {
     BODY_ON_BED[1] + 88 + MIDDLE,
     -6 + BODY[2],
   ]
-  readonly model: FixtureModel = {
-    source: {
-      kind: "bundled",
-      url: "/models/makera-z1-low-profile-vise-jaw.glb",
-    },
-    bounds: { min: [0, -JAW_WIDTH / 2, -3], max: [64.03, JAW_WIDTH / 2, 20] },
-    offset: [0, 0, 0],
+  readonly model: FixtureModel
+  readonly mountPoints: readonly MountPoint[]
+
+  constructor(readonly plates: JawPlates = "stepped") {
+    super()
+    const { suffix, name } = PLATES[plates]
+    this.id = `z1-low-profile-vise-jaw${suffix}`
+    this.name = `Low-profile vise jaw${name}`
+    this.model = {
+      source: {
+        kind: "bundled",
+        url: `/models/makera-z1-low-profile-vise-jaw${suffix}.glb`,
+      },
+      bounds: {
+        min: [0, -JAW_WIDTH / 2, -3],
+        max: [64.03, JAW_WIDTH / 2, 20],
+      },
+      offset: [0, 0, 0],
+    }
+    this.mountPoints = jawFacePoints("face", "Jaw", 0, 0, 0, plates)
   }
-  readonly mountPoints: readonly MountPoint[] = jawFacePoints(
-    "face",
-    "Jaw",
-    0,
-    0,
-    0
-  )
 
   override get solids(): readonly FixtureBounds[] {
     const side = JAW_WIDTH / 2
     return [
-      // The plate to its set-back top, then the block and the nut block above the ridge.
-      { min: [0, -side, 0], max: [12, side, FACE_TOP - BODY[2]] },
-      {
-        min: [1.92, -side, FACE_TOP - BODY[2]],
-        max: [12, side, JAW_TOP - BODY[2]],
-      },
+      // The plate (a stepped one to its set-back top), then the block and the nut block.
+      ...(this.plates === "stepped"
+        ? [
+            {
+              min: [0, -side, 0],
+              max: [12, side, FACE_TOP - BODY[2]],
+            } satisfies FixtureBounds,
+            {
+              min: [1.92, -side, FACE_TOP - BODY[2]],
+              max: [12, side, JAW_TOP - BODY[2]],
+            } satisfies FixtureBounds,
+          ]
+        : [
+            {
+              min: [0, -side, 0],
+              max: [12, side, JAW_TOP - BODY[2]],
+            } satisfies FixtureBounds,
+          ]),
       { min: [12, -side, 0], max: [36.95, side, 11.37] },
       { min: [39.35, -side, 0], max: [59.03, side, 11.37] },
       // The lead screw's head.
@@ -155,13 +211,17 @@ export class Z1LowProfileViseJaw extends Fixture {
   }
 }
 
-/** A clamping face's middle and ends at its foot, and its middle where its top is set back. */
+/**
+ * A clamping face's middle and ends at its foot, and its middle at its top: a stepped plate's
+ * on its step, where its top is set back.
+ */
 function jawFacePoints(
   prefix: string,
   name: string,
   face: number,
   middle: number,
-  foot: number
+  foot: number,
+  plates: JawPlates
 ): MountPoint[] {
   const side = JAW_WIDTH / 2
   return [
@@ -183,7 +243,11 @@ function jawFacePoints(
     {
       id: `${prefix}-face-top`,
       name: `${name} face, top`,
-      position: [face, middle, foot + FACE_TOP - BODY[2]],
+      position: [
+        face,
+        middle,
+        foot + (plates === "stepped" ? FACE_TOP : JAW_TOP) - BODY[2],
+      ],
     },
   ]
 }

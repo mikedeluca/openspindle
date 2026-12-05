@@ -2,7 +2,7 @@
 """
 Spinnvill's model of the Makera Z1 Low-Profile Vise, as two parts that are placed apart: the vise
 (its body with the fixed jaw, which is screwed to the bed) and its movable jaw (which slides
-along the body's T-slots and is placed for each job). Writes one STEP file for each beside this
+along the body's T-slots and is placed for each job). Writes one STEP file for each, with stepped or flat jaw plates, beside this
 script; scripts/z1-low-profile-vise.mjs turns them into the bundled models:
 
     pip install cadquery
@@ -66,6 +66,8 @@ PIN_HOLE = (4.0, 8.0)
 JAW_WIDTH = 100.24
 JAW_FRONT = MIDDLE - JAW_WIDTH / 2  # 1.34
 BLOCK_HEIGHT = 14.37  # from the ledge, 11.37 above the ridge's top
+# Makera ships two pairs of plates: stepped, whose top 2.92 is set back 1.92 so thin stock can
+# stand on the step, and flat. Both are 12 thick and 20 high.
 PLATE = {"thickness": 12.0, "height": 20.0, "step": 1.92, "step_height": 2.92}
 # Each block is held by two M5 cap screws into T-nuts in the outer T-slots, in counterbores.
 BLOCK_SCREW = {"hole": 5.5, "counterbore": 9.0, "depth": 5.65, "spacing": 48.0}
@@ -169,14 +171,15 @@ def jaw_block(x0, length, holes_at):
     return shape, screws
 
 
-def jaw_plate(face, sign):
+def jaw_plate(face, sign, stepped):
     """A jaw plate whose clamping face is at X `face`, looking `sign` along X, standing on Z 0."""
     p = PLATE
     back = face - sign * p["thickness"]
     lo, hi = min(face, back), max(face, back)
     shape = box(lo, hi, -JAW_WIDTH / 2, JAW_WIDTH / 2, 0, p["height"])
     step_face = face - sign * p["step"]
-    shape = shape.cut(box(min(face, step_face) - (1 if sign < 0 else 0), max(face, step_face) + (1 if sign > 0 else 0), -JAW_WIDTH / 2 - 1, JAW_WIDTH / 2 + 1, p["height"] - p["step_height"], p["height"] + 1))
+    if stepped:
+        shape = shape.cut(box(min(face, step_face) - (1 if sign < 0 else 0), max(face, step_face) + (1 if sign > 0 else 0), -JAW_WIDTH / 2 - 1, JAW_WIDTH / 2 + 1, p["height"] - p["step_height"], p["height"] + 1))
     shape = shape.edges("|Y").edges(">Z").chamfer(0.3)
     s = PLATE_SCREW
     screws = []
@@ -193,11 +196,11 @@ def tapped(shape, centre, axis, start, end):
     return shape.cut(cylinder(TAPPED, start, end, centre, axis))
 
 
-def fixed_jaw():
+def fixed_jaw(stepped):
     """The fixed jaw in the vise's frame: its block from X 0, its plate's face at X 36.95."""
     block, block_screws = jaw_block(0, FIXED_BLOCK, FIXED_BLOCK / 2)
     plate_face = FIXED_BLOCK + PLATE["thickness"]
-    plate, plate_screws = jaw_plate(plate_face, 1)
+    plate, plate_screws = jaw_plate(plate_face, 1, stepped)
     s = PLATE_SCREW
     for y in (-s["spacing"] / 2, s["spacing"] / 2):
         block = tapped(block, (0, y, s["height"]), "X", FIXED_BLOCK - 8, FIXED_BLOCK + 1)
@@ -215,9 +218,9 @@ def fixed_jaw():
     return jaw.translate((0, MIDDLE, HEIGHT))
 
 
-def movable_jaw():
+def movable_jaw(stepped):
     """The movable jaw in its own frame: its clamping face at X 0 looking −X, Z 0 on the ridge's top."""
-    plate, plate_screws = jaw_plate(0, -1)
+    plate, plate_screws = jaw_plate(0, -1, stepped)
     block_x = PLATE["thickness"]
     block, block_screws = jaw_block(block_x, MOVABLE_BLOCK, block_x + 12.48)
     nut_x = block_x + MOVABLE_BLOCK + NUT_GAP
@@ -248,9 +251,12 @@ def movable_jaw():
 
 
 def main():
-    vise = body().union(fixed_jaw())
-    jaw = movable_jaw()
-    for name, shape in (("makera-z1-low-profile-vise", vise), ("makera-z1-low-profile-vise-jaw", jaw)):
+    body_shape = body()
+    models = []
+    for stepped, suffix in ((True, ""), (False, "-flat")):
+        models.append((f"makera-z1-low-profile-vise{suffix}", body_shape.union(fixed_jaw(stepped))))
+        models.append((f"makera-z1-low-profile-vise-jaw{suffix}", movable_jaw(stepped)))
+    for name, shape in models:
         solid = shape.val()
         bb = solid.BoundingBox()
         print(f"{name}: valid {solid.isValid()}, volume {solid.Volume():.0f} mm³, "

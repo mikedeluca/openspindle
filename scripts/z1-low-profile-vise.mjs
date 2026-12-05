@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Tessellates Spinnvill's STEP models of the Makera Z1 Low-Profile Vise with OpenCascade, then
- * writes the vise and its movable jaw models:
+ * writes the vise and its movable jaw models, each with stepped and with flat jaw plates:
  *
  *   node scripts/z1-low-profile-vise.mjs
  *
@@ -27,18 +27,23 @@ const options = {
   linearDeflection: 0.03,
   angularDeflection: 0.2,
 }
+const VISE = { min: [0, 0, 0], max: [225.5, 102.92, 35.08] }
+const JAW = { min: [0, -50.12, -3], max: [64.03, 50.12, 20] }
 const MODELS = [
+  ["", "stepped"],
+  ["-flat", "flat"],
+].flatMap(([suffix, plates]) => [
   {
-    name: "makera-z1-low-profile-vise",
-    title: "Makera Z1 Low-Profile Vise",
-    expected: { min: [0, 0, 0], max: [225.5, 102.92, 35.08] },
+    name: `makera-z1-low-profile-vise${suffix}`,
+    title: `Makera Z1 Low-Profile Vise, ${plates} jaw plates`,
+    expected: VISE,
   },
   {
-    name: "makera-z1-low-profile-vise-jaw",
-    title: "Makera Z1 Low-Profile Vise movable jaw",
-    expected: { min: [0, -50.12, -3], max: [64.03, 50.12, 20] },
+    name: `makera-z1-low-profile-vise-jaw${suffix}`,
+    title: `Makera Z1 Low-Profile Vise movable jaw, ${plates} jaw plate`,
+    expected: JAW,
   },
-]
+])
 
 function bounds(array) {
   const min = [Infinity, Infinity, Infinity]

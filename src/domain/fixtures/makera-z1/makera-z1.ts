@@ -175,6 +175,8 @@ export class MakeraZ1 extends FixtureKit {
     { fixture: new Z1MdfWasteboard(), addedIn: 4 },
     { fixture: new Z1LowProfileVise(), addedIn: 7 },
     { fixture: new Z1LowProfileViseJaw(), addedIn: 7 },
+    { fixture: new Z1LowProfileVise("flat"), addedIn: 7 },
+    { fixture: new Z1LowProfileViseJaw("flat"), addedIn: 7 },
   ]
   /**
    * Up to the clearance Makera configures (`coordinate.clearance_z`), which the firmware's tool
