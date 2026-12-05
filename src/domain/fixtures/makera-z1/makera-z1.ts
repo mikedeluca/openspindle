@@ -36,7 +36,7 @@ import { Z1_PROBING_SECTIONS } from "./wired-probe/blocks"
 import { g32Grids } from "./wired-probe/grid"
 import { touchPoints } from "./wired-probe/touch-off"
 import { CLEARANCE_Z } from "./wired-probe/travel"
-import { Z1Bed } from "./z1-bed"
+import { Z1Bed, Z1_SCREW_HEADS } from "./z1-bed"
 import {
   SETTER_CUTOUT_RADIUS,
   SETTER_TOP,
@@ -192,6 +192,7 @@ export class MakeraZ1 extends FixtureKit {
    * Up to the clearance Makera configures (`coordinate.clearance_z`), which the firmware's tool
    * change and park rise to as well.
    */
+  override readonly screwHeads = Z1_SCREW_HEADS
   readonly clearanceRetract = `G53 G0 Z${formatMillimetres(CLEARANCE_Z)}`
   override readonly patternApproach = [
     this.clearanceRetract,

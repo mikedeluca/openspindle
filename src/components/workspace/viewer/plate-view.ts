@@ -71,6 +71,7 @@ import type { Collide } from "./touch-marker"
 import { GRID_COLORS } from "./viewer-stage"
 import type { ViewerAssets } from "./viewer-assets"
 import { toolSetterModel } from "./tool-setter-model"
+import { screwHeadModel } from "./screw-model"
 
 export type PlatePresentation = PathPresentation & {
   removal: RemovalGrid | null
@@ -589,6 +590,8 @@ export class PlateView {
   private readonly context: PlateViewContext
   private readonly bed = new THREE.Group()
   private readonly toolSetter = new THREE.Group()
+  /** The heads of the screws the fixtures are held down with. */
+  private readonly screws = new THREE.Group()
   private readonly fixtures = new THREE.Group()
   private fixtureMaterials: THREE.Material[] = []
   /** Placeholder boxes are this view's own; model clones share their templates' geometry. */
@@ -672,6 +675,7 @@ export class PlateView {
       this.bed,
       this.toolSetter,
       this.fixtures,
+      this.screws,
       this.stock,
       this.reference,
       this.path.group,
@@ -826,6 +830,7 @@ export class PlateView {
       this.stock,
       this.reference,
       this.toolSetter,
+      this.screws,
       this.decoration,
       this.outline,
       this.machineOrigin,
@@ -851,6 +856,7 @@ export class PlateView {
       this.toolSetter,
       plate.toolSetter ? [toolSetterModel(plate.toolSetter)] : []
     )
+    replaceChildren(this.screws, (plate.screws ?? []).map(screwHeadModel))
     this.axes.position.set(...plate.workOrigin)
     this.reference.position.set(...plate.workOrigin)
     if (this.reference.userData.model !== plate.reference) {
@@ -1081,6 +1087,7 @@ export class PlateView {
     this.toolSetter.visible = layers.toolSetter
     this.bed.visible = layers.bed
     this.fixtures.visible = layers.fixtures
+    this.screws.visible = layers.fixtures
     this.reference.visible = layers.reference
     this.stock.visible = presentation.showStock
     for (const [id, group] of this.fixtureGroups)

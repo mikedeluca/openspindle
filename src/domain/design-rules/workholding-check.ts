@@ -6,6 +6,7 @@ import { kitForSetup } from "../fixtures/catalog"
 import { holdDownFindings } from "./hold-down-check"
 import { namedFixtures } from "../fixtures/definitions"
 import { placedSolids } from "../fixtures/solids"
+import { screwHeadBox, screwHeads } from "../plate/stock-holders"
 import type { Plate } from "../plate/plate"
 import {
   CONTACT,
@@ -507,10 +508,17 @@ function collisionFindings(
   plate: Plate,
   moves: ReturnType<typeof bedMoves>
 ): WorkholdingFinding[] {
+  const heads = screwHeads(plate.setup)
   return namedFixtures(plate.setup.fixtures).flatMap(({ instance, name }) => {
     const { kind } = instance.definition
     if (kind === "bed" || kind === "wasteboard") return []
-    const solids = placedSolids(instance, name)
+    // The heads of the screws it is held down with stand above it.
+    const solids = [
+      ...placedSolids(instance, name),
+      ...heads
+        .filter((head) => head.fixtureId === instance.id)
+        .map((head) => ({ name: `${name}'s screw`, ...screwHeadBox(head) })),
+    ]
     const lines = new Set<number>()
     let hit: (typeof solids)[number] | null = null
     for (const move of moves) {
@@ -528,7 +536,7 @@ function collisionFindings(
     return [
       {
         rule: movesClearFixtures,
-        message: `Line ${sorted[0]} moves the tool into ${name}.`,
+        message: `Line ${sorted[0]} moves the tool into ${hit.name}.`,
         suggestion: `Keep the toolpath clear of ${name}, or move ${name}.`,
         place: area(hit.min, hit.max),
         lines: sorted,

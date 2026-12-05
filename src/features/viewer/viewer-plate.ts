@@ -1,3 +1,4 @@
+import { screwHeads } from "@/domain/plate/stock-holders"
 import type {
   ViewerPlate,
   ViewerToolRun,
@@ -133,6 +134,7 @@ export function toViewerPlate(
     })),
     ...(anchors ? { anchorSetup: anchors } : {}),
     fixtures: plate.setup.fixtures,
+    screws: screwHeads(plate.setup),
     deviceId: plate.setup.deviceId,
     toolSetter: toolSetterPlacement(plate, settings),
   }

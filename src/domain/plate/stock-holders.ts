@@ -693,3 +693,69 @@ export function withStockHolders(
   if (changed) return { ...plate, setup: { ...plate.setup, fixtures } }
   return plate.setup === given.setup ? given : plate
 }
+
+/**
+ * A screw's head, standing on the fixture it holds down: centred over the hole it goes into, its
+ * underside at `bottom`, `diameter` across and `height` tall.
+ */
+export type ScrewHead = {
+  readonly fixtureId: string
+  readonly centre: readonly [number, number]
+  readonly bottom: number
+  readonly diameter: number
+  readonly height: number
+}
+
+/**
+ * The heads of the screws that hold the plate's fixtures down, where the machine's kit gives
+ * their size: one in a top clamp's slot, over the hole of the bed it is screwed into, on the
+ * clamp's top; one in each of an L-bracket's holes over a hole of the bed, on its arms' top. A
+ * slot or hole over none has no screw in it.
+ */
+export function screwHeads(setup: PlateSetup): ScrewHead[] {
+  const sizes = kitForSetup(setup).screwHeads
+  const holes = surfaceHoles(setup)
+  return setup.fixtures.flatMap((instance) => {
+    const { kind } = instance.definition
+    if (!instance.enabled || isBedKind(kind) || kind === "wasteboard") return []
+    const own = fixtureFastenings(instance)
+    if (!own.holes.length && !own.slots.length) return []
+    const top = Math.max(
+      ...placedSolids(instance, "").map((solid) => solid.max[2])
+    )
+    const head = (at: readonly number[], fastener: string): ScrewHead[] => {
+      const size = sizes[fastener] as (typeof sizes)[string] | undefined
+      if (!size) return []
+      return [
+        {
+          fixtureId: instance.id,
+          centre: [at[0], at[1]],
+          bottom: top,
+          ...size,
+        },
+      ]
+    }
+    return [
+      ...own.slots.flatMap((slot) => {
+        const under = holeUnderSlot(slot, holes)
+        return under ? head(under.position, slot.fastener) : []
+      }),
+      ...own.holes.flatMap((hole) =>
+        holeUnder(hole, holes) ? head(hole.position, hole.fastener) : []
+      ),
+    ]
+  })
+}
+
+/** A screw head's box on the bed. */
+export const screwHeadBox = (head: ScrewHead): BedBox => {
+  const radius = head.diameter / 2
+  return {
+    min: [head.centre[0] - radius, head.centre[1] - radius, head.bottom],
+    max: [
+      head.centre[0] + radius,
+      head.centre[1] + radius,
+      head.bottom + head.height,
+    ],
+  }
+}
