@@ -57,9 +57,17 @@ const PARK = 28
 
 const FIELDS = "Probe blocks need explicit, unique supported fields."
 
-/** The probe an operation's probing runs with: the 3D probe finds origins, T0 does the rest. */
-const probeFor = ({ probing }: NcPolicy) =>
-  probing === "origin" ? PROBE_3D_TOOL : PROBE_TOOL
+/**
+ * The probes an operation's probing runs with: the 3D probe finds origins; the rest takes a Z
+ * touch probe in T0 or the 3D probe in T9999, either of which the firmware's Z probe and
+ * auto-leveling run with since 1.1.4 (ATCHandler, 2026-10-08), on the same probe input.
+ */
+const probesFor = ({ probing }: NcPolicy): readonly number[] =>
+  probing === "origin" ? [PROBE_3D_TOOL] : Z_PROBES
+const Z_PROBES: readonly number[] = [PROBE_TOOL, PROBE_3D_TOOL]
+/** Whether a tool number is a probe that touches along Z: T0 or T9999. */
+const probesZ = (tool: number | null) =>
+  tool !== null && Z_PROBES.includes(tool)
 
 /**
  * The 3D probing routines' subcodes as numbers: M480.1 to M480.9, and M480.10, which reads as
@@ -178,13 +186,13 @@ function probeGrid(
 ): Reading {
   if (
     policy.probing !== "grid" ||
-    activeTool !== PROBE_TOOL ||
+    !probesZ(activeTool) ||
     spindleRunning ||
     !metric ||
     !absolute
   )
     return fail(
-      "Rectangular probing requires a height-map operation, active T0, a stopped spindle and G21 G90."
+      "Rectangular probing requires a height-map operation, active T0 or T9999, a stopped spindle and G21 G90."
     )
   if (gCodes.length !== 1 || grids >= 1)
     return fail(
@@ -245,13 +253,13 @@ function touchProbe(
 ): Reading {
   if (
     policy.probing !== "touch-off" ||
-    activeTool !== PROBE_TOOL ||
+    !probesZ(activeTool) ||
     spindleRunning ||
     !metric ||
     absolute
   )
     return fail(
-      "Touch probing requires a touch-off operation, active T0, a stopped spindle and G21 G91."
+      "Touch probing requires a touch-off operation, active T0 or T9999, a stopped spindle and G21 G91."
     )
   const values = probeFields(words, ["N", "G", "Z", "F"])
   if (!values) return fail(FIELDS)
@@ -288,7 +296,7 @@ function firmwareProbe(
   const grid = policy.probing === "grid"
   if (
     (!grid && policy.probing !== "touch-off") ||
-    activeTool !== PROBE_TOOL ||
+    !probesZ(activeTool) ||
     spindleRunning ||
     !metric ||
     !absolute ||
@@ -296,7 +304,7 @@ function firmwareProbe(
     mCodes.length !== 1
   )
     return fail(
-      "The firmware's probing (M495) requires a height-map or touch-off operation, active T0, a stopped spindle and G21 G90."
+      "The firmware's probing (M495) requires a height-map or touch-off operation, active T0 or T9999, a stopped spindle and G21 G90."
     )
   const values = probeFields(
     words,
@@ -392,13 +400,13 @@ function workZ(
 ): Reading {
   if (
     policy.probing !== "touch-off" ||
-    activeTool !== PROBE_TOOL ||
+    !probesZ(activeTool) ||
     !touches ||
     !metric ||
     !absolute
   )
     return fail(
-      "Setting work Z requires a touch-off operation that has touched the surface with active T0, and G21 G90."
+      "Setting work Z requires a touch-off operation that has touched the surface with active T0 or T9999, and G21 G90."
     )
   const values = probeFields(words, ["N", "G", "L", "P", "Z"])
   if (!values) return fail(FIELDS)
@@ -447,7 +455,7 @@ function probeSetup(
 ): Reading {
   if (
     policy.probing === "none" ||
-    activeTool !== probeFor(policy) ||
+    !probesFor(policy).includes(activeTool ?? NaN) ||
     mCodes.length !== 1
   )
     return fail(
@@ -515,7 +523,7 @@ function probeTravel(
   const traced = policy.probing === "outline" && gCodes[1]?.value === 1
   if (
     policy.probing === "none" ||
-    activeTool !== probeFor(policy) ||
+    !probesFor(policy).includes(activeTool ?? NaN) ||
     !metric ||
     !absolute ||
     gCodes.length !== 2 ||

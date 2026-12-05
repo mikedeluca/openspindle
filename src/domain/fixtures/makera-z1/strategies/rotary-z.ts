@@ -45,7 +45,8 @@ export const ROTARY_Z: ProbingMethod<
   strategies: ["touch-off"],
   description:
     "The machine's own 4th axis probe touches the chuck, sets work Z0 on the rotation axis and A's zero at its home.",
-  accepts: ({ touch }) => touch === "z",
+  // A Z touch probe in T0, or the 3D probe in T9999, which the firmware runs it with since 1.1.4.
+  accepts: () => true,
   reportsMeasurements: () => true,
   blocked: (plate) => {
     const axis = plateRotaryAxis(plate.setup.fixtures)

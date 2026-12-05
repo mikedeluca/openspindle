@@ -13,7 +13,7 @@ import type {
 } from "../../firmware/firmware-model"
 import { standsUnder } from "../solids"
 import type { Solid } from "../solids"
-import { PROBE_TOOL } from "../../tools/tool-table"
+import { PROBE_3D_TOOL, PROBE_TOOL } from "../../tools/tool-table"
 import { originStartOffset } from "../../probing/tasks/origin/plan"
 import type {
   Probe3dCorner,
@@ -733,12 +733,16 @@ class Z1Preview implements GCodeFirmware {
     ]
     const clearance = this.frame.z(Z1.clearanceZ)
     const probes = margin || zProbe || leveling
-    if (probes && this.active !== PROBE_TOOL)
-      this.toolChange(moves, block.tool, PROBE_TOOL, true)
-    if (probes) this.active = PROBE_TOOL
+    // The margin takes T0; since 1.1.4 the Z probe and auto-leveling also run with the 3D probe
+    // in T9999 held (ATCHandler, 2026-10-08). Any other tool changes to T0 first.
+    const held =
+      this.active === PROBE_TOOL || (this.active === PROBE_3D_TOOL && !margin)
+    if (probes && !held) this.toolChange(moves, block.tool, PROBE_TOOL, true)
+    if (probes && !held) this.active = PROBE_TOOL
+    const probe = this.active ?? PROBE_TOOL
     // With the probe, it reports holding it, as its change left it.
     const by: Pick<Style, "tool" | "status" | "toolSetterTouch"> = probes
-      ? { tool: PROBE_TOOL, status: holding(PROBE_TOOL) }
+      ? { tool: probe, status: holding(probe) }
       : { tool: block.tool }
     const style = { ...RAPID, ...by }
     if (margin) {

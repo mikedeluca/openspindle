@@ -92,7 +92,8 @@ export const Z_PROBE: ProbingMethod<
   strategies: ["touch-off"],
   description:
     "The machine's own Z probe touches at a stored anchor, sets work Z there and reports the touch.",
-  accepts: ({ touch }) => touch === "z",
+  // A Z touch probe in T0, or the 3D probe in T9999, which the firmware runs it with since 1.1.4.
+  accepts: () => true,
   reportsMeasurements: () => true,
   // The plate decides whether an anchored start can have work coordinates at all, and the
   // operation's settings whether it starts at an anchor.
