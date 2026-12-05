@@ -19,6 +19,7 @@ import { Z1Firmware } from "./firmware"
 import { Z1FourthAxis } from "./fourth-axis"
 import { Z1LBracketThick, Z1LBracketThin } from "./l-bracket"
 import { Z1LowProfileVise, Z1LowProfileViseJaw } from "./low-profile-vise"
+import { Z1VacuumBed, Z1VacuumBedMdf } from "./vacuum-bed"
 import { MAKERA_CAM } from "./makera-cam"
 import { Z1MdfBed, Z1_MDF_ENTRY_POCKETS } from "./mdf-bed"
 import { Z1MdfWasteboard } from "./mdf-wasteboard"
@@ -177,6 +178,8 @@ export class MakeraZ1 extends FixtureKit {
     { fixture: new Z1LowProfileViseJaw(), addedIn: 7 },
     { fixture: new Z1LowProfileVise("flat"), addedIn: 7 },
     { fixture: new Z1LowProfileViseJaw("flat"), addedIn: 7 },
+    { fixture: new Z1VacuumBed(), addedIn: 8 },
+    { fixture: new Z1VacuumBedMdf(), addedIn: 8 },
   ]
   /**
    * Up to the clearance Makera configures (`coordinate.clearance_z`), which the firmware's tool
