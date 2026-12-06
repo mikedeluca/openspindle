@@ -90,12 +90,6 @@ export type FacingKeepOut = {
   readonly margin: number
 }
 
-/** A standard place for a locating dowel pin, in machine X and Y with the machine homed. */
-export type DowelPosition = {
-  readonly name: string
-  readonly machine: readonly [number, number]
-}
-
 /**
  * The locating dowel pins a machine uses to put stock back where it was, such as a PCB after
  * solder mask or flipped for its back: what Dowel holes operations cut for them.
@@ -125,8 +119,6 @@ export type DowelPins = {
     /** Into the spoilboard under the stock, mm. */
     readonly spoilboardDepth: number
   }
-  /** Standard places for pins, offered where the stock covers them. */
-  readonly positions: readonly DowelPosition[]
 }
 
 export abstract class FixtureKit {

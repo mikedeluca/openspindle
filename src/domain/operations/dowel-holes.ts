@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { machineToBed } from "../anchors/stored-anchors"
 import { fixtureBounds } from "../fixtures/definitions"
+import type { DowelPosition } from "../fixtures/dowel-positions"
 import type { DowelPins, FixtureKit } from "../fixtures/fixture-kit"
 import { formatMillimetres } from "../geometry/millimetres"
 import type { Place } from "../diagnostics"
@@ -125,36 +126,37 @@ export function spoilboardThickness(
   return thickness
 }
 
-/** A standard pin position, in work X and Y, and whether the stock covers a hole there. */
-export type StandardDowelPosition = {
+/** A saved pin position, in work X and Y, and whether the stock covers a hole there. */
+export type PlacedDowelPosition = {
+  readonly id: string
   readonly name: string
   readonly point: DowelPoint
   readonly covered: boolean
 }
 
 /**
- * The machine's standard pin positions in the plate's work coordinates: machine X and Y on the
- * bed by the plate's anchors (the kit's factory anchors without), then from its work origin.
- * Covered where a hole there lies wholly on the stock.
+ * The device's saved pin positions (`DowelPosition`, in machine X and Y) in the plate's work
+ * coordinates: on the bed by the plate's anchors (the kit's factory anchors without), then from
+ * its work origin. Covered where a hole there lies wholly on the stock.
  */
-export function standardDowelPositions(
+export function placedDowelPositions(
   plate: Plate,
   kit: FixtureKit,
+  positions: readonly DowelPosition[],
   holeDiameter: number
-): StandardDowelPosition[] {
-  const pins = kit.dowelPins
-  if (!pins) return []
+): PlacedDowelPosition[] {
   const { setup } = plate
   const anchors = setup.anchors ?? kit.factoryAnchors(setup.deviceId)
   if (!anchors.anchors.length) return []
   const toBed = machineToBed(anchors)
-  return pins.positions.map(({ name, machine }) => {
+  return positions.map(({ id, name, machine }) => {
     const [bx, by] = toBed(machine)
     const point = {
       x: Number((bx - setup.workOrigin[0]).toFixed(3)) + 0,
       y: Number((by - setup.workOrigin[1]).toFixed(3)) + 0,
     }
     return {
+      id,
       name,
       point,
       covered: offStock(setup, point, holeDiameter / 2) === null,

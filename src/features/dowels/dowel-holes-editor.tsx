@@ -15,12 +15,14 @@ import { MeasurementInput } from "@/components/workspace/measurement-input"
 import { ReasonButton } from "@/components/workspace/reason-button"
 import { useWorkspaceStore } from "@/app/workspace/workspace-context"
 import { kitForPlate } from "@/domain/fixtures/catalog"
+import { WORKSPACE_PROFILE } from "@/domain/fixtures/profiles"
+import { useFixtureLibrary } from "@/app/fixtures/fixture-context"
 import { formatMillimetres } from "@/domain/geometry/millimetres"
 import type { OperationOf } from "@/domain/operations/kinds"
 import {
   DOWEL_HOLE_LIMIT,
   DowelHolesParamsSchema,
-  standardDowelPositions,
+  placedDowelPositions,
   stockWorkZ,
 } from "@/domain/operations/dowel-holes"
 import type {
@@ -147,13 +149,13 @@ function stockMiddle(plate: Plate): DowelPoint {
   }
 }
 
-/** A standard position's place, in work X and Y, as its button explains it. */
+/** A saved position's place, in work X and Y, as its button explains it. */
 const where = ({ x, y }: DowelPoint) =>
   `X ${formatMillimetres(x)}, Y ${formatMillimetres(y)} from the work origin`
 
 /**
  * A Dowel holes operation's settings: where its holes are (entered, suggested inside the plate's
- * PCB, or the machine's standard pin positions the stock covers), whether they are symmetric for
+ * PCB, or the pin positions saved for the plate's device that the stock covers), whether they are symmetric for
  * flipping the board, and how they are cut. Edits apply as soon as they are valid.
  */
 export function DowelHolesEditor({
@@ -200,7 +202,18 @@ function DowelHolesForm({
   const pins = kit.dowelPins
   const form = useProbingForm(value, DowelHolesParamsSchema, onChange)
   const flipAxis = useMemo(() => pcbFlipAxis(plate), [plate])
-  const standard = standardDowelPositions(plate, kit, value.holeDiameter)
+  const profileId = plate.setup.deviceId ?? WORKSPACE_PROFILE
+  const saved = useFixtureLibrary((library) =>
+    Object.hasOwn(library.profiles, profileId)
+      ? library.profiles[profileId].dowelPositions
+      : undefined
+  )
+  const placed = placedDowelPositions(
+    plate,
+    kit,
+    saved ?? [],
+    value.holeDiameter
+  )
   const z = stockWorkZ(plate.setup)
   const setPoints = (points: DowelPoint[]) =>
     form.setFieldValue("points", points)
@@ -266,9 +279,9 @@ function DowelHolesForm({
             <Sparkles data-icon="inline-start" />
             Suggest in board
           </ReasonButton>
-          {standard.map((position) => (
+          {placed.map((position) => (
             <ReasonButton
-              key={position.name}
+              key={position.id}
               label={`Add ${position.name}`}
               reason={
                 position.covered
@@ -278,7 +291,7 @@ function DowelHolesForm({
               variant="outline"
               size="sm"
               disabled={full}
-              aria-description={`The ${kit.name}'s standard pin position, at ${where(position.point)}.`}
+              aria-description={`A pin position saved for the device, at ${where(position.point)}.`}
               onClick={() => add(position.point)}
             >
               <Plus data-icon="inline-start" />
