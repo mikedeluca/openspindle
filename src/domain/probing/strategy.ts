@@ -202,6 +202,11 @@ export type ToolChange = {
   readonly previous: number | null
   /** Whether the program started the spindle (M3 or M4) before it. */
   readonly spindleStarted: boolean
+  /**
+   * Whether the program runs as a Spinnvill job, whose tool reset may clear the held tool before
+   * its first change (docs/device-jobs.md); false for a program exported to run elsewhere.
+   */
+  readonly job: boolean
 }
 
 /**

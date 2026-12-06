@@ -98,16 +98,16 @@ export const Z1_PROBING_NC: ProbingNc = {
   select: (probe) => ["M5", "G21 G90", `M6 T${probe.number}`, "M491"],
   /**
    * M491 repeats what a change that changes tools did, so combining leaves it out after one. M6
-   * changes tools after a change to another tool, and as the program's first change before the
-   * spindle starts, since a run on the Z1, which changes tools by hand, clears the held tool for
-   * it first (the job's tool reset). Otherwise the probe may already be held, after an earlier
-   * change to it, or from before the run where the spindle starts before the first change, and
-   * M491 stays.
+   * changes tools after a change to another tool, and, in a Spinnvill job, as the program's first
+   * change before the spindle starts, since the job clears the held tool for it first on the Z1,
+   * which changes tools by hand (its tool reset). Otherwise the probe may already be held: after
+   * an earlier change to it, from before the run where the spindle starts before the first
+   * change, or in an exported program, which no tool reset precedes. There M491 stays.
    */
-  measuredByChange: (words, { tool, previous, spindleStarted }) => {
+  measuredByChange: (words, { tool, previous, spindleStarted, job }) => {
     if (!words.some((word) => word.letter === "M" && word.value === 491))
       return false
-    if (previous === null) return !spindleStarted
+    if (previous === null) return job && !spindleStarted
     return previous !== tool
   },
   /**

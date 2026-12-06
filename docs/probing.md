@@ -56,9 +56,9 @@ On the Z1, every probe touches the tool setter before it probes. A tool change t
 `M6` does nothing when the firmware believes the probe is already held. So every probing operation's NC changes to its probe and then sends `M491` (`Z1_PROBING_NC.select`), which runs the same measurement and check for the held tool. Combining a plate's program leaves that `M491` out where the change before it is sure to change tools (`measuredByChange`), so the probe touches the setter once:
 
 - after a change to another tool, such as a probing operation after a cutting operation;
-- as the program's first change, before the spindle starts: the run clears the held tool first (`M493.2 T-1`, [tool reset](device-jobs.md#transaction)), and **Keep tool** is refused for such a program.
+- in the program **Run** sends, as its first change, before the spindle starts: the job clears the held tool first (`M493.2 T-1`, [tool reset](device-jobs.md#transaction)), and **Keep tool** is refused for such a program.
 
-It stays where the probe may already be held: after an earlier change to the same probe (a Z surface and then a height map with the same probe), and where the program starts the spindle before its first change. An operation's NC on its own (`compileOperation`) keeps it. `M492.3` cannot check a probe on its own: it reads only whether the probe fired in the last 10 seconds, so it is only ever sent after a setter touch. The squaring passes below are each a job of their own that changes to the probe first, so they send no `M491`.
+It stays where the probe may already be held: after an earlier change to the same probe (a Z surface and then a height map with the same probe), where the program starts the spindle before its first change, and at the first change of a program exported with **Export NC with setup**, which runs without Spinnvill's tool reset (`compilePlate` with `exported`). The program the Job tab shows and follows is the one Run sends. An operation's NC on its own (`compileOperation`) keeps it. `M492.3` cannot check a probe on its own: it reads only whether the probe fired in the last 10 seconds, so it is only ever sent after a setter touch. The squaring passes below are each a job of their own that changes to the probe first, so they send no `M491`.
 
 ### Squaring the stock on the 4th axis
 

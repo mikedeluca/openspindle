@@ -132,7 +132,10 @@ class ToolChanges {
   /** The change the block just written made; null after any other block. */
   private change: ToolChange | null = null
 
-  constructor(private readonly measured: ProbingNc["measuredByChange"]) {}
+  constructor(
+    private readonly measured: ProbingNc["measuredByChange"],
+    private readonly job: boolean
+  ) {}
 
   /** An operation starts after the blocks combining puts before it. */
   startOperation() {
@@ -158,6 +161,7 @@ class ToolChanges {
       tool: this.selected,
       previous: this.previous,
       spindleStarted: this.spindleStarted,
+      job: this.job,
     }
     this.previous = this.selected
     return false
@@ -168,14 +172,15 @@ function compose(
   resolved: readonly Resolved[],
   diagnostics: Diagnostic[],
   preamble: readonly string[],
-  kit: FixtureKit
+  kit: FixtureKit,
+  job: boolean
 ) {
   const output: string[] = [...preamble]
   const spans: OperationSpan[] = []
   const stopLines = new Map<number, string>()
   const reviewLines = new Map<number, string>()
   const combined = resolved.length > 1
-  const changes = new ToolChanges(kit.probing?.nc.measuredByChange)
+  const changes = new ToolChanges(kit.probing?.nc.measuredByChange, job)
   for (const { operation, nc } of resolved) {
     const startLine = output.length + 1
     output.push(`; Operation: ${operation.name}`)
@@ -333,7 +338,11 @@ function unreadableLines(
   )
 }
 
-function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
+function compileUncached(
+  plate: Plate,
+  tools: readonly Tool[],
+  job: boolean
+): CompiledPlate {
   const kit = kitForPlate(plate)
   const context: ResolveContext = { kit, tools }
   const diagnostics: Diagnostic[] = []
@@ -379,7 +388,7 @@ function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
       lone.nc.reviewLines.map((line) => [line, lone.operation.id])
     )
   } else {
-    const composed = compose(resolved, diagnostics, preamble, kit)
+    const composed = compose(resolved, diagnostics, preamble, kit, job)
     text = composed.text
     spans = composed.spans
     stopLines = composed.stopLines
@@ -427,6 +436,16 @@ const heldTools = (plate: Plate, tools: readonly Tool[]): HeldTools =>
 const sameTools = (a: HeldTools, b: HeldTools) =>
   a.length === b.length && a.every((tool, index) => tool === b[index])
 
+/** How a plate's program is to be run. */
+export type CompileOptions = {
+  /**
+   * The program is exported, to run outside Spinnvill's job engine: without its tool reset, so
+   * nothing is left out that only the reset makes redundant (`ToolChange.job`). Otherwise it is
+   * the program Run sends and the Job tab follows.
+   */
+  readonly exported?: boolean
+}
+
 /** Each plate's compiled program, with the library tools its table held when it compiled. */
 const cache = new WeakMap<
   Plate,
@@ -449,15 +468,18 @@ const cache = new WeakMap<
  */
 export function compilePlate(
   plate: Plate,
-  tools: readonly Tool[]
+  tools: readonly Tool[],
+  { exported = false }: CompileOptions = {}
 ): CompiledPlate {
   // The plate and its projection share one result, kept for the projection.
   const machined = activePlate(plate)
+  // Exporting is rare: its program is compiled each time, and the cache keeps Run's.
+  if (exported) return compileUncached(machined, tools, false)
   if (machined !== plate) return compilePlate(machined, tools)
   const held = heldTools(plate, tools)
   const cached = cache.get(plate)
   if (cached && sameTools(cached.held, held)) return cached.compiled
-  const compiled = compileUncached(plate, tools)
+  const compiled = compileUncached(plate, tools, true)
   cache.set(plate, { held, compiled })
   return compiled
 }
