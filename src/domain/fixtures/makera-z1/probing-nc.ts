@@ -88,14 +88,28 @@ export const TRACE_PARAMETERS: OutlineSpecs = {
 export const Z1_PROBING_NC: ProbingNc = {
   /**
    * M5 stops the spindle, G21 G90 selects millimetres and absolute distances, and M6 changes to
-   * the probe by hand: the firmware calibrates it on the tool setter and returns over where the
-   * change began (`fill_change_scripts`, `fill_cali_scripts`). A probe already held changes
-   * nothing, so M491 then measures it on the tool setter again (`fill_cali_scripts`): its length
-   * as it is now, bent or not, and, with M492.3, a halt ("Probe dead or not set") unless the
-   * probe's own input fired as it touched the setter. A dead or unplugged probe stops there,
-   * never on the stock.
+   * the probe by hand: the firmware measures it on the tool setter, then halts ("Probe dead or
+   * not set", M492.3) unless the probe's own input fired as it touched the setter, and returns
+   * over where the change began (`fill_change_scripts`, `fill_cali_scripts` for T0 or T9999). A
+   * probe already held changes nothing, so M491 then runs the same measurement and check
+   * (`fill_cali_scripts` for the held tool). A dead or unplugged probe stops on the setter, never
+   * on the stock.
    */
   select: (probe) => ["M5", "G21 G90", `M6 T${probe.number}`, "M491"],
+  /**
+   * M491 repeats what a change that changes tools did, so combining leaves it out after one. M6
+   * changes tools after a change to another tool, and as the program's first change before the
+   * spindle starts, since a run on the Z1, which changes tools by hand, clears the held tool for
+   * it first (the job's tool reset). Otherwise the probe may already be held, after an earlier
+   * change to it, or from before the run where the spindle starts before the first change, and
+   * M491 stays.
+   */
+  measuredByChange: (words, { tool, previous, spindleStarted }) => {
+    if (!words.some((word) => word.letter === "M" && word.value === 491))
+      return false
+    if (previous === null) return !spindleStarted
+    return previous !== tool
+  },
   /**
    * M494.0 switches the probe's laser on. It is not queued with the moves, so nothing switches it
    * off again: the firmware does that itself after five minutes or at the next tool change.

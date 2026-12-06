@@ -97,13 +97,16 @@ export function squareFacePlan(
 const lines = (body: readonly string[]) => `${body.join("\n")}\n`
 /** Up to the machine's clearance, where the stock turns under the probe. */
 const LIFT = `G53 G0 Z${CLEARANCE_Z}`
-/** M5 stops the spindle, and M6 changes to the probe, which changes nothing where it is held. */
+/**
+ * M5 stops the spindle, and M6 changes to the probe. Each pass runs as a job of its own whose
+ * first change comes before any spindle start, so the run clears the held tool first (the job's
+ * tool reset) and the change always changes tools: the firmware measures the probe on the tool
+ * setter and halts there unless its input fired ("Probe dead or not set").
+ */
 const opening = ({ origin, probe }: SquareFacePlan) => [
   "M5",
   "G21 G90",
   `M6 T${probe}`,
-  // Measured on the tool setter, and checked alive there, even when already held.
-  "M491",
   ...workOffsetLines(origin),
   LIFT,
 ]

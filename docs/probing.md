@@ -48,12 +48,17 @@ On a Z1 plate with the 4th axis module (`makera-z1/rotary-z`), **Z surface** run
 
 ### Measuring the probe and checking it is alive
 
-On the Z1, every probing operation changes to its probe (`M6 T0` or `M6 T9999`) and then sends `M491`, which measures the held probe on the tool setter again (`fill_cali_scripts`). Two reasons:
+On the Z1, every probe touches the tool setter before it probes. A tool change that changes tools to a probe (`M6 T0` or `M6 T9999`) does it itself (`fill_change_scripts`, then `fill_cali_scripts` for a probe):
 
 - **Length:** the probe's length is measured as it is now, so a bent stylus is measured, not assumed.
-- **Alive check:** the firmware halts with "Probe dead or not set" (`M492.3`) unless the probe's own input fired as it touched the setter. A dead or unplugged probe stops there, never on the stock.
+- **Alive check:** the setter touch is made with `G38.6 … P1`, which records whether the probe's own input fired, and `M492.3` then halts with "Probe dead or not set" unless it fired within the last 10 seconds. A dead or unplugged probe stops on the setter, never on the stock.
 
-`M6` alone does neither when the probe is already held.
+`M6` does nothing when the firmware believes the probe is already held. So every probing operation's NC changes to its probe and then sends `M491` (`Z1_PROBING_NC.select`), which runs the same measurement and check for the held tool. Combining a plate's program leaves that `M491` out where the change before it is sure to change tools (`measuredByChange`), so the probe touches the setter once:
+
+- after a change to another tool, such as a probing operation after a cutting operation;
+- as the program's first change, before the spindle starts: the run clears the held tool first (`M493.2 T-1`, [tool reset](device-jobs.md#transaction)), and **Keep tool** is refused for such a program.
+
+It stays where the probe may already be held: after an earlier change to the same probe (a Z surface and then a height map with the same probe), and where the program starts the spindle before its first change. An operation's NC on its own (`compileOperation`) keeps it. `M492.3` cannot check a probe on its own: it reads only whether the probe fired in the last 10 seconds, so it is only ever sent after a setter touch. The squaring passes below are each a job of their own that changes to the probe first, so they send no `M491`.
 
 ### Squaring the stock on the 4th axis
 

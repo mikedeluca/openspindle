@@ -1,4 +1,5 @@
 import { NC_BLOCK_PROBLEMS, utf8ByteLength } from "@/machine/contract"
+import type { NcWord } from "@/machine/contract"
 import { MAX_PROGRAM_LINES, parseGCode } from "@/domain/nc/gcode"
 import type { GCodeProgram } from "@/domain/nc/gcode"
 import { PLATE_SUBJECT, error, operationSubject } from "../diagnostics"
@@ -12,6 +13,7 @@ import type { Operation } from "../operations/operation"
 import { activePlate } from "../plate/active"
 import type { Plate } from "../plate/plate"
 import { workOriginNc } from "../plate/work-origin"
+import type { ProbingNc, ToolChange } from "../probing/strategy"
 import { plural } from "../primitives"
 import type { Tool } from "../tools/tool"
 import { isEndWord, readNcUnit } from "./nc-unit"
@@ -115,6 +117,53 @@ const boundary = (kit: FixtureKit) => [
   "M5 M9",
 ]
 
+const hasCode = (words: readonly NcWord[], letter: string, code: number) =>
+  words.some((word) => word.letter === letter && word.value === code)
+
+/**
+ * The tool changes of a program as combining writes it, its T numbers those of the plate's
+ * table, so that a block the machine's probing NC writes after a change is left out where the
+ * change does what it does (`ProbingNc.measuredByChange`).
+ */
+class ToolChanges {
+  private selected: number | null = null
+  private previous: number | null = null
+  private spindleStarted = false
+  /** The change the block just written made; null after any other block. */
+  private change: ToolChange | null = null
+
+  constructor(private readonly measured: ProbingNc["measuredByChange"]) {}
+
+  /** An operation starts after the blocks combining puts before it. */
+  startOperation() {
+    this.change = null
+  }
+
+  /** Whether an operation's block is left out; otherwise what it changes is read. */
+  leavesOut(
+    words: readonly NcWord[],
+    toolMap: ReadonlyMap<number, number>
+  ): boolean {
+    // A comment or blank line is not a block: the change stays the one just made.
+    if (!words.length) return false
+    if (this.change && this.measured?.(words, this.change)) return true
+    this.change = null
+    // As the firmware reads a block: the spindle starts before a change in it.
+    if (hasCode(words, "M", 3) || hasCode(words, "M", 4))
+      this.spindleStarted = true
+    const tool = words.find((word) => word.letter === "T")
+    if (tool) this.selected = toolMap.get(tool.value) ?? tool.value
+    if (!hasCode(words, "M", 6) || this.selected === null) return false
+    this.change = {
+      tool: this.selected,
+      previous: this.previous,
+      spindleStarted: this.spindleStarted,
+    }
+    this.previous = this.selected
+    return false
+  }
+}
+
 function compose(
   resolved: readonly Resolved[],
   diagnostics: Diagnostic[],
@@ -126,6 +175,7 @@ function compose(
   const stopLines = new Map<number, string>()
   const reviewLines = new Map<number, string>()
   const combined = resolved.length > 1
+  const changes = new ToolChanges(kit.probing?.nc.measuredByChange)
   for (const { operation, nc } of resolved) {
     const startLine = output.length + 1
     output.push(`; Operation: ${operation.name}`)
@@ -159,9 +209,16 @@ function compose(
     }
     const bodyStartLine = output.length + 1
     const toolMap = new Map(numberedBindings(operation))
-    for (const line of unit.value.lines) output.push(rewrite(line, toolMap))
+    changes.startOperation()
+    // Where each of the operation's lines is in the program; one left out, the line after it.
+    const programLines = unit.value.lines.map((line) => {
+      const at = output.length + 1
+      if (!changes.leavesOut(line.words, toolMap))
+        output.push(rewrite(line, toolMap))
+      return at
+    })
     for (const review of nc.reviewLines)
-      reviewLines.set(bodyStartLine + review - 1, operation.id)
+      reviewLines.set(programLines[review - 1] ?? output.length, operation.id)
     spans.push({
       operationId: operation.id,
       startLine,
