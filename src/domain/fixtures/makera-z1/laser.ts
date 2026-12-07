@@ -1,4 +1,5 @@
 import type { MachineLaser } from "../fixture-kit"
+import { Z1_LASER_MATERIALS } from "./laser-materials"
 
 /**
  * The tool number the Z1 firmware takes its laser module as: M321 runs `M6 T8888`
@@ -28,4 +29,5 @@ export const Z1_LASER: MachineLaser = {
   begin: ["M5", `M${LASER_MODE_ON}`],
   end: ["M5", `M${LASER_MODE_OFF}`],
   fullPower: 1,
+  materials: Z1_LASER_MATERIALS,
 }

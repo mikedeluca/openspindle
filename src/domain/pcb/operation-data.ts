@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { FileLinkSchema } from "../file-link"
+import { LaserMaterialRefSchema } from "../laser/laser-material"
 import type { FileLink } from "../file-link"
 import { operationTitle } from "./operation-settings"
 
@@ -19,6 +20,8 @@ export const PCBOperationDataSchema = z.object({
     .optional(),
   toolId: z.string(),
   presetId: z.string(),
+  /** The laser material a laser layer's settings were taken from (`LaserMaterialRef`). */
+  laserMaterial: LaserMaterialRefSchema.optional(),
   generationError: z.string().optional(),
 })
 export type PCBOperationData = z.infer<typeof PCBOperationDataSchema>

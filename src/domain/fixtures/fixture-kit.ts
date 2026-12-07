@@ -1,3 +1,4 @@
+import type { LaserMaterialSeed } from "../laser/laser-material"
 import type {
   NcWord,
   ProbeCheckBinding,
@@ -151,6 +152,11 @@ export type MachineLaser = {
   readonly end: readonly string[]
   /** The S value of full power: a move's share of power is written as that share of it. */
   readonly fullPower: number
+  /**
+   * The laser materials a new library starts with (`LaserMaterial`), and Add reference materials
+   * adds to one: the vendor's published settings and those found on this machine.
+   */
+  readonly materials: readonly LaserMaterialSeed[]
 }
 
 export abstract class FixtureKit {

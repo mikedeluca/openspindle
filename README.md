@@ -54,6 +54,7 @@ See [Patterns / Textures](docs/patterns.md) and [the standalone engine](patterns
 - Runs the Makera Z1 Laser Module (5 W, 450 nm) in the Z1's laser mode (`M321`/`M322`): the firmware takes the module as T8888 and measures it, power is `S` on burning moves, and travel is `G0`, which never fires the laser.
 - PCB laser operations: burn the cured UV solder mask off the pads (Front/Back mask (laser), with a pad inset) and mark the silkscreen into it (Front/Back silkscreen (laser)), rastered across the layer (firing only inside shapes) or traced and filled shape by shape, at your power, speed, passes and spacing.
 - A laser test grid of squares, or rows of round pads, at a range of powers and speeds, to find your settings.
+- A laser material library beside the tools: settings by material and purpose for each laser, with where they came from and whether they are verified, seeded with Makera's published laser table and Z1 test grid results; laser layers take their settings from a material, and a test grid's best cell saves as one.
 - Wear goggles rated for 450 nm and keep the enclosure closed. Not yet run on a real Z1.
 
 See [Laser](docs/laser.md).
@@ -205,7 +206,7 @@ If something behaves differently, **Help › Export Protocol Trace…** saves th
 - [Guided workshop](docs/guided-workshop.md): setup, facing, cutting presets, measurement proposals, reusable processes, material removal and simulator trials
 - [Probing](docs/probing.md): [Z surface](docs/touch-off.md), [height map](docs/height-map.md), [outline trace](docs/outline-trace.md), and [corners and centres](docs/3d-probing.md) with the 3D probe
 - [PCB operations](docs/pcb.md) from KiCad Gerber and Excellon files, their [process order](docs/pcb.md#process-order), and setting up pcb2gcode, with [dowel holes](docs/dowel-holes.md) to put a board back or flip it on locating pins
-- [Laser](docs/laser.md): the Z1 laser module, PCB mask and silkscreen, and the test grid
+- [Laser](docs/laser.md): the Z1 laser module, PCB mask and silkscreen, the test grid and the laser material library
 - [Patterns / Textures](docs/patterns.md): a standalone Rust/WASM formula generator, ten engraving presets, and editing a Spinnvill operation
 - [Fusion 360](docs/fusion360.md): install the add-in, connect, and import and update NC programs
 - [Stored anchors](docs/stored-anchors.md), [models](docs/models.md) and [design rules](docs/design-rules.md)

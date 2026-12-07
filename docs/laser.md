@@ -46,7 +46,7 @@ Either way, passes alternate the line direction: along X on the first pass, alon
 | ------------ | ------------ | ------------------ | -------------------------------------------------------------------- |
 | Fill         | Raster       | Each shape         | The whole layer scanned together, or each shape traced and filled    |
 | Spot size    | 0.1 mm       | 0.1 mm             | The burnt line's width; from the tool's diameter                     |
-| Power        | 50%          | 15%                | Share of full power; yours, from the test grid, never from a preset  |
+| Power        | 50%          | 15%                | Share of full power; yours, from the test grid or a laser material, never from a tool preset |
 | Speed        | 600 mm/min   | 1500 mm/min        | Burning speed; a preset's feed rate supplies it                      |
 | Pad inset    | 0.05 mm      | —                  | How far inside each mask opening the burn stays                      |
 | Line spacing | 0.05 mm      | 0.05 mm            | Between fill or scan lines                                           |
@@ -55,11 +55,13 @@ Either way, passes alternate the line direction: along X on the first pass, alon
 
 Set the work Z origin on the board's surface. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
 
+A layer's **Material** picks one of the [laser material library](#material-library)'s materials for its purpose (Clear mask for a mask layer, Silkscreen / mark for a silkscreen) and its laser: the layer's laser's own, then those for any laser. Choosing one sets the layer's power, speed and passes, its line spacing when the material gives one, and its fill when it is Raster or Each shape; the layer then says which material and source its settings came from. Editing one of them afterwards marks the layer **Modified** and offers **Update material** (the library's material takes the layer's settings) and **Save as new material…**. A layer whose settings came from no material offers **Save as new material…** too. The layer keeps the material's name and source with the settings it applied, so it still says where they came from if the material is changed or deleted.
+
 ### Copper pour against isolated pads
 
 Copper conducts heat away from where the laser burns, and how much depends on how much copper surrounds it. On a Z1 Pro with cured green UV mask over 1 oz copper, a test grid of 5 mm squares on a full copper pour cleared the mask to clean copper at 100% power, 760 mm/min, one pass, 0.1 mm spacing; 100% at 200 mm/min lifted the copper, 46% at 200 mm/min left clean pink copper, and 10% at 760 mm/min whitened the mask (a silkscreen mark). The same 100% / 760 mm/min on a real single-sided board, with each shape traced and filled in turn, burnt the copper off the annular rings of most of its 1.7–1.9 mm header pads: the pads were islands left by isolation milling, with little copper to take the heat away, and the burn went round each pad's edge at full power, filled it, then moved straight on to the pad beside it.
 
-So a grid on a pour overstates what pads tolerate. Raster spreads the heat across the board, and the lower power and second pass of the mask's defaults leave room; still calibrate on copper like the board's own:
+So a grid on a pour overstates what pads tolerate, and the library's Clear mask material from that grid is for pours only. Raster spreads the heat across the board, and the lower power and second pass of the mask's defaults leave room; still calibrate on copper like the board's own:
 
 1. Isolate a few rows of pads on scrap of the same copper and mask (or use pads on the board itself that you can spare), cure the mask, and set the work Z origin on its surface.
 2. Burn a test grid with **Pattern** Pads, **Fill** Raster, pads of your board's size and pitch, over the cleared pads' area, from about 20% to 60% power at 400–1,000 mm/min, with the passes and spacing you mean to use.
@@ -73,6 +75,26 @@ So a grid on a pour overstates what pads tolerate. Raster spreads the heat acros
 With **Squares**, each cell is a square. With **Pads**, each cell is a row of round pads (by default four of 1.8 mm at a 2.54 mm pitch, like a header), so the calibration burns what a mask layer does; rastered, each scan line crosses every pad in the row. A pad's diameter is the area the spot's centre fills, as a mask opening is after its shrink: for a pad of diameter D, enter D less twice the pad inset and less the spot size to match a mask burn. Burn pads on isolated copper islands (pads isolation-milled on scrap first, or the board's own pads), never on a copper pour, which sinks the heat and makes a power look safe that burns isolated pads.
 
 It starts as 5 by 5 squares of 5 mm, rastered, at 10–100% and 300–3,000 mm/min. Pick the fastest cell that clears the mask to bare, bright copper without darkening it or lifting it, and the faintest that marks the silkscreen legibly.
+
+Its **Result** names the cell that came out best by its **Row** (power) and **Column** (speed). **Save as material…** opens a new laser material with that cell's power and speed and the grid's passes, line spacing and fill, for the grid's laser, verified, its notes saying what the cells were (squares, or pads with their size and pitch) and its source the grid, today's date and the cell: name it and choose its purpose. **Use for mask** and **Use for silkscreen** give the plate's PCB mask or silkscreen laser layers the cell's power, speed, passes, spacing and fill, as one undoable change; each then waits to generate its toolpath again, which it does when it is next opened. A grid on a copper pour says nothing about isolated pads: use its cells for pads only from a grid of pads.
+
+## Material library
+
+Laser settings depend on the material and on what the laser does to it more than on the tool, so they are kept in a library of their own beside the tools: **Laser Materials…** in the app menu, or **Laser materials** in the tool library's toolbar. Each material has:
+
+- a name, such as "Green UV solder mask on 1 oz copper", and a purpose: **Clear mask**, **Silkscreen / mark**, **Engrave**, **Image**, **Cut**, **Etch resist / paint removal** or **Other**;
+- the laser it is for, one of the tool library's lasers, so another module keeps settings of its own, or **Any laser**, as a vendor's published table is;
+- power (%), speed (mm/min), passes, line spacing (mm, where the source gives one), fill (Raster, Each shape or Outline, where it gives one), air assist (on, off or unknown) and a focus offset (mm, 0 on the surface; kept for later use, no operation applies it yet);
+- notes, where it came from (a published reference, a test grid cell with its date, operation, cell and pattern, or entered by hand) and whether it is **Verified** on this machine.
+
+The library lists them by material, with their settings, source and a Verified or Unverified badge, filtered by laser (a laser's own and those for any laser) and by purpose. **New material**, each material's edit, duplicate and delete, **Import file** and **Export** (`spinnvill-laser-materials` JSON, [workspace model](workspace-model.md#storage-and-files)) change it; each change is one step for **Edit › Undo**. It is kept with the tool and stock libraries, and a saved project carries a copy; opening a project adds the materials its PCB laser layers took their settings from that the library lacks.
+
+A new library starts with the reference materials the machine's kit has (`MachineLaser.materials`, for the Z1 `src/domain/fixtures/makera-z1/laser-materials.ts`):
+
+- Makera's settings for the Carvera's 2.5 W and Carvera Air's 5 W laser modules (wiki.makera.com, Speeds and feeds, "Laser Module - Carvera (2.5w) and Carvera Air (5w)"): PCB silkscreen on light and on dark solder mask, MDF, paper, corrugated cardboard, EVA foam, felt, leather, engraving rubber, wooden veneer, softwoods, hardwoods and masking tape, for engraving, image engraving and cutting as the table gives them. They are for any laser and unverified: Makera did not publish them for the Z1's module. Where the table gives 2–3 passes, the material takes 3 for cardboard and 2 for rubber.
+- Two results of a test grid of 5 mm squares on cured green UV solder mask over a 1 oz copper pour with the Z1 Laser Module, verified, for the library's Makera Z1 Laser Module when it holds it (else any laser): **Silkscreen / mark** at 10%, 760 mm/min, one pass, 0.1 mm spacing, each shape, the whitest mark of the grid; and **Clear mask** on a copper pour at 100%, 760 mm/min, one pass, 0.1 mm spacing. The second cleared a square on the pour but burnt the copper off isolated pads (below): do not use it for pads without a grid of your own on pads.
+
+A library kept from an earlier version is never given materials it did not have: **Add reference materials** adds those of the reference materials it lacks, and shows only while it lacks some.
 
 ## Not yet verified on a real Z1
 

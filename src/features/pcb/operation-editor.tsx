@@ -30,6 +30,14 @@ import {
 import { MeasurementInput } from "@/components/workspace/measurement-input"
 import { ToolCard } from "@/components/workspace/tool-card"
 import { ToolChoiceDialog } from "./tool-choice-dialog"
+import { LaserMaterialField } from "@/features/laser-materials/laser-material-field"
+import { refOf, settingsOf } from "@/domain/laser/laser-material"
+import type { LaserMaterial } from "@/domain/laser/laser-material"
+import {
+  laserLayerOf,
+  layerSettings,
+  layerValues,
+} from "@/domain/pcb/laser-layer"
 import { usePcb } from "./use-pcb"
 import type { Draft, PcbSession } from "./session"
 import type { PcbSaveMutation } from "./editor"
@@ -226,11 +234,13 @@ function recipeKey(data: PCBOperationData, values: Values): string {
     const value = values[parameter.id] as Values[string] | undefined
     if (value !== undefined) relevant[parameter.id] = value
   }
+  // The material its laser settings came from is saved with the program that uses them.
   return stableJson({
     file: data.file,
     values: relevant,
     toolId: data.toolId,
     presetId: data.presetId,
+    laserMaterial: data.laserMaterial ?? null,
   })
 }
 
@@ -745,8 +755,9 @@ export function OperationEditor({
       changeMethod(nextMethod)
       return
     }
+    const { laserMaterial: _laserMaterial, ...kept } = data
     changeSource({
-      ...data,
+      ...kept,
       file: { ...data.file, role: nextRole },
       toolId: "",
       presetId: "",
@@ -773,8 +784,10 @@ export function OperationEditor({
       const detected = roles.length === 1 ? roles[0] : ""
       // Keeping the operation's identity, a file of another type starts over.
       let next = data
-      if (detected !== role)
-        next = { ...data, values: {}, toolId: "", presetId: "" }
+      if (detected !== role) {
+        const { laserMaterial: _laserMaterial, ...kept } = data
+        next = { ...kept, values: {}, toolId: "", presetId: "" }
+      }
       // Whatever sizes the new file has, the chosen tool keeps the method it was chosen for.
       else if (group === "drilling" && data.toolId)
         next = { ...data, values: { ...data.values, drillMethod: method } }
@@ -853,6 +866,17 @@ export function OperationEditor({
         {control}
       </Field>
     )
+  }
+
+  const layer = laserLayerOf(role)
+
+  function applyMaterial(material: LaserMaterial) {
+    if (!layer) return
+    change({
+      ...data,
+      values: { ...data.values, ...layerValues(settingsOf(material), layer) },
+      laserMaterial: refOf(material),
+    })
   }
 
   const sourceType = drillFile ? "Excellon" : "Gerber"
@@ -1022,6 +1046,17 @@ export function OperationEditor({
                   onClick={() => void selectTool()}
                 />
               </Field>
+              {layer && (
+                <LaserMaterialField
+                  purpose={layer.purpose}
+                  laserId={tool?.id ?? null}
+                  linked={data.laserMaterial}
+                  current={layerSettings(values, layer)}
+                  disabled={inactive || !tool}
+                  onApply={applyMaterial}
+                  onLink={(laserMaterial) => change({ ...data, laserMaterial })}
+                />
+              )}
               {tool && missingCuttingValues.length > 0 && (
                 <FieldDescription>
                   Enter the missing cutting values:{" "}

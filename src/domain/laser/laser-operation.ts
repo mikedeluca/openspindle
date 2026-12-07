@@ -51,3 +51,15 @@ export function laserEntryFor(
   const operation = plate.operations.find(isLaserOperation)
   return operation ? laserEntry(operation, plate) : null
 }
+
+/** The ids of the laser materials a plate's operations took their settings from. */
+export function usedLaserMaterials(plates: readonly Plate[]): Set<string> {
+  const ids = new Set<string>()
+  for (const plate of plates)
+    for (const { source } of plate.operations) {
+      if (source.kind !== "pcb") continue
+      const id = readData(source.data)?.laserMaterial?.id
+      if (id) ids.add(id)
+    }
+  return ids
+}

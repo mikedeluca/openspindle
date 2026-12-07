@@ -58,6 +58,15 @@ function LibraryToolbar({ library }: { library: ToolLibrary }) {
         >
           FreeCAD library
         </Button>
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() =>
+            library.guard(() => openDialog({ kind: "laser-materials" }))
+          }
+        >
+          Laser materials
+        </Button>
         <FilePicker
           accept={LIBRARY_FILES}
           aria-label="Import tool library"
