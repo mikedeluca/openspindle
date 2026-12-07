@@ -12,6 +12,7 @@ import type {
   KitFixture,
   KitRecolor,
   MachineCamera,
+  VacuumHoldDownNc,
 } from "../fixture-kit"
 import { Z1_ALARMS } from "./alarms"
 import { Z1DowelPin } from "./dowel-pin"
@@ -24,7 +25,12 @@ import { MAKERA_CAM } from "./makera-cam"
 import { Z1MdfBed, Z1_MDF_ENTRY_POCKETS } from "./mdf-bed"
 import { Z1MdfWasteboard } from "./mdf-wasteboard"
 import { Z1_GLOSSARY } from "./nc-glossary"
-import { isZ1Park, readZ1Block, z1VacuumSwitch } from "./nc-grammar"
+import {
+  isZ1Park,
+  readZ1Block,
+  z1HoldDownSwitch,
+  z1VacuumSwitch,
+} from "./nc-grammar"
 import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
 import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
@@ -192,6 +198,18 @@ export class MakeraZ1 extends FixtureKit {
     "G53 G0 X-100 Y-100",
     "M400",
   ]
+  /**
+   * The vacuum bed's suction on the extend-out port, which runs the vacuum when its hoses are
+   * reversed: M332 leaves vacuum mode first (with the spindle stopped it switches nothing,
+   * SimpleShell.cpp:265-287), so no M5 switches the port off; then M851 at the power, which
+   * the firmware takes in percent (configZ1.default:176, 50 to 100 as its vacuum setting).
+   */
+  override readonly vacuumHoldDown: VacuumHoldDownNc = {
+    power: { min: 50, max: 100, default: 100 },
+    on: (power) => ["M332", `M851 S${Math.round(power)}`],
+    off: ["M852"],
+    read: z1HoldDownSwitch,
+  }
   /** Makera CAM's toolpath and stock markers (`;@MKR|…`). */
   readonly camMarkers = MAKERA_CAM
   readonly glossary = Z1_GLOSSARY
