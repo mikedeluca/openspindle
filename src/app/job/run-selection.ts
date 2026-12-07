@@ -57,3 +57,15 @@ export function runFromOperation(plate: Plate, operationId: string) {
   const index = ids.indexOf(operationId)
   replaceFor(plate, index < 0 ? [] : ids.slice(0, index))
 }
+
+/** Runs only some operations of a plate, by id, such as a PCB step's. */
+export function runOnlyOperations(
+  plate: Plate,
+  operationIds: readonly string[]
+) {
+  const ids = new Set(operationIds)
+  replaceFor(
+    plate,
+    runnable(plate).filter((id) => !ids.has(id))
+  )
+}

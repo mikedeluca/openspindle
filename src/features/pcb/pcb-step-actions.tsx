@@ -1,24 +1,12 @@
 import { useId, useState } from "react"
+import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
-import { ChevronDown, ChevronRight, ListOrdered, Plus } from "lucide-react"
+import { CircuitBoard, ListOrdered, Plus } from "lucide-react"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item"
 import {
   Popover,
   PopoverContent,
@@ -33,18 +21,19 @@ import { useWorkspaceStore } from "@/app/workspace/workspace-context"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import { formatMillimetres } from "@/domain/geometry/millimetres"
 import { dowelHoleDiameter } from "@/domain/operations/dowel-holes"
-import { operationLabel } from "@/domain/operations/operation-label"
 import { isLaserOperation } from "@/domain/laser/laser-operation"
 import { isSuppressed } from "@/domain/plate/active"
 import type { Plate } from "@/domain/plate/plate"
+import { pcbTabSteps } from "@/domain/pcb/board-steps"
+import type { PcbTabStepState } from "@/domain/pcb/board-steps"
 import {
   PCB_PROCESS_RULE_IDS,
   inRecommendedOrder,
   laserWithoutTestGrid,
-  pcbProcess,
   recommendedOrder,
 } from "@/domain/pcb/process"
-import type { PcbStepState, PcbStepStatus } from "@/domain/pcb/process"
+import type { PcbStepStatus } from "@/domain/pcb/process"
+import type { PcbTabStepId } from "@/domain/pcb/progress"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
 import {
   newDowelHoles,
@@ -55,7 +44,8 @@ import { useAddOperation } from "@/features/prepare/add-operation/use-add-operat
 import { DiagnosticsList } from "@/features/prepare/inspector/diagnostics-list"
 import { openDialog } from "@/features/shell/dialogs"
 
-const STATUS: Record<
+/** How each status of a step shows. */
+export const STEP_STATUS: Record<
   PcbStepStatus,
   {
     readonly label: string
@@ -70,7 +60,7 @@ const STATUS: Record<
 }
 
 /** Adds Dowel holes first on the plate, for the pins entered: what the Alignment pins step adds. */
-function AddDowelHoles({ plate }: { plate: Plate }) {
+export function AddDowelHoles({ plate }: { plate: Plate }) {
   const id = useId()
   const pins = kitForPlate(plate).dowelPins
   const reason = useDowelHolesReason()
@@ -158,8 +148,8 @@ function AddDowelHoles({ plate }: { plate: Plate }) {
 }
 
 /** What adds a step's operations: its own flow. */
-function AddStep({ plate, state }: { plate: Plate; state: PcbStepState }) {
-  switch (state.step.id) {
+export function AddStep({ plate, step }: { plate: Plate; step: PcbTabStepId }) {
+  switch (step) {
     case "pins":
       return <AddDowelHoles plate={plate} />
     case "height-map":
@@ -173,6 +163,7 @@ function AddStep({ plate, state }: { plate: Plate; state: PcbStepState }) {
           Add
         </Button>
       )
+    case "board":
     case "pins-installed":
     case "mask-applied":
       return null
@@ -191,8 +182,11 @@ function AddStep({ plate, state }: { plate: Plate; state: PcbStepState }) {
 }
 
 /** Why a step is missing matters where something after it depends on it. */
-function missingNote(states: readonly PcbStepState[], state: PcbStepState) {
-  const has = (id: PcbStepState["step"]["id"]) =>
+export function missingNote(
+  states: readonly PcbTabStepState[],
+  state: PcbTabStepState
+) {
+  const has = (id: PcbTabStepId) =>
     states.some(
       (item) =>
         item.step.id === id && item.operations.some((op) => !isSuppressed(op))
@@ -204,73 +198,10 @@ function missingNote(states: readonly PcbStepState[], state: PcbStepState) {
   return null
 }
 
-function StepItem({
-  plate,
-  states,
-  state,
-  index,
-}: {
-  plate: Plate
-  states: readonly PcbStepState[]
-  state: PcbStepState
-  index: number
-}) {
-  const { step, status, operations } = state
-  const { label, variant } = STATUS[status]
-  const note = status === "missing" ? missingNote(states, state) : null
-  return (
-    <Item size="xs" variant="outline" role="listitem">
-      <ItemContent>
-        <ItemTitle>
-          <span className="font-numeric">{index + 1}.</span>
-          {step.label}
-          <Badge variant={variant}>{label}</Badge>
-        </ItemTitle>
-        <ItemDescription>{note ?? step.description}</ItemDescription>
-        {operations.length > 0 && (
-          <ul className="flex flex-col text-sm">
-            {operations.map((operation) => (
-              <li
-                key={operation.id}
-                className="truncate"
-                title={operation.name}
-              >
-                {operationLabel(operation)}
-                {isSuppressed(operation) && " (Off)"}
-              </li>
-            ))}
-          </ul>
-        )}
-      </ItemContent>
-      {status === "missing" && (
-        <ItemActions>
-          <AddStep plate={plate} state={state} />
-        </ItemActions>
-      )}
-    </Item>
-  )
-}
-
-/**
- * Making a plate's PCB, step by step in the recommended order (`PCB_PROCESS`): the operations
- * that make each step, whether they run in order, what is missing with how to add it, the steps
- * done by hand between, and what the PCB checks find of the order. Reorder to recommended puts
- * the operations in that order in one change; it removes nothing.
- */
-export function PcbProcessCard({ plate }: { plate: Plate }) {
+/** Puts the plate's operations in the recommended order in one change; it removes nothing. */
+export function ReorderButton({ plate }: { plate: Plate }) {
   const workspace = useWorkspaceStore()
-  const addLaserGrid = useAddLaserGrid()
-  const states = pcbProcess(plate)
   const ordered = inRecommendedOrder(plate)
-  const findings = useKeyedDiagnostics(plate).filter(({ diagnostic }) =>
-    PCB_PROCESS_RULE_IDS.has(diagnostic.code)
-  )
-  const testGrid = laserWithoutTestGrid(plate)
-  const settled =
-    ordered &&
-    !findings.length &&
-    states.every(({ status }) => status === "planned" || status === "manual")
-  const [open, setOpen] = useState(!settled)
   const reorder = () => {
     const commands = recommendedOrder(plate).map(
       (operationId, index): WorkspaceCommand => ({
@@ -283,77 +214,96 @@ export function PcbProcessCard({ plate }: { plate: Plate }) {
     const result = workspace.dispatch({ type: "batch", commands })
     if (!result.ok) toast.error(result.error)
   }
-  const attention = states.filter(
-    ({ status }) => status === "out-of-order" || status === "missing"
-  ).length
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="flex items-center gap-2">
-        <CollapsibleTrigger
-          render={
-            <Button
-              variant="ghost"
-              className="min-w-0 flex-1 justify-start px-0"
-            />
-          }
-        >
-          {open ? <ChevronDown /> : <ChevronRight />}
-          PCB process
-          {attention > 0 && (
-            <Badge variant="secondary" className="font-numeric">
-              {attention}
-            </Badge>
-          )}
-        </CollapsibleTrigger>
-        <ReasonButton
-          label="Reorder to recommended"
-          reason={
-            ordered ? "The operations are in the recommended order." : null
-          }
+    <ReasonButton
+      label="Reorder to recommended"
+      reason={ordered ? "The operations are in the recommended order." : null}
+      variant="outline"
+      size="xs"
+      onClick={reorder}
+    >
+      <ListOrdered data-icon="inline-start" />
+      Reorder to recommended
+    </ReasonButton>
+  )
+}
+
+/** What the PCB checks find of the plate's order and tools. */
+export function ProcessFindings({ plate }: { plate: Plate }) {
+  const findings = useKeyedDiagnostics(plate).filter(({ diagnostic }) =>
+    PCB_PROCESS_RULE_IDS.has(diagnostic.code)
+  )
+  return <DiagnosticsList plate={plate} diagnostics={findings} />
+}
+
+/** A plate that burns with the laser but has no test grid to find how: a note, with Add test grid. */
+export function TestGridNote({ plate }: { plate: Plate }) {
+  const addLaserGrid = useAddLaserGrid()
+  if (!laserWithoutTestGrid(plate)) return null
+  return (
+    <Alert>
+      <AlertDescription>
+        No laser test grid on this plate: burn one on spare board first to find
+        the power and speed that clear the mask or mark the silkscreen.
+      </AlertDescription>
+      <AlertAction>
+        <Button
           variant="outline"
           size="xs"
-          onClick={reorder}
+          onClick={() => {
+            // Before the first operation the laser burns.
+            const first = plate.operations.findIndex(isLaserOperation)
+            addLaserGrid(first < 0 ? undefined : first)
+          }}
         >
-          <ListOrdered data-icon="inline-start" />
-          Reorder to recommended
-        </ReasonButton>
-      </div>
-      <CollapsibleContent className="flex flex-col gap-2 pt-2">
-        <DiagnosticsList plate={plate} diagnostics={findings} />
-        {testGrid && (
-          <Alert>
-            <AlertDescription>
-              No laser test grid on this plate: burn one on spare board first to
-              find the power and speed that clear the mask or mark the
-              silkscreen.
-            </AlertDescription>
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  // Before the first operation the laser burns.
-                  const first = plate.operations.findIndex(isLaserOperation)
-                  addLaserGrid(first < 0 ? undefined : first)
-                }}
-              >
-                Add test grid
-              </Button>
-            </AlertAction>
-          </Alert>
-        )}
-        <ItemGroup role="list" aria-label="PCB process" className="gap-2">
-          {states.map((state, index) => (
-            <StepItem
-              key={state.step.id}
-              plate={plate}
-              states={states}
-              state={state}
-              index={index}
-            />
-          ))}
-        </ItemGroup>
-      </CollapsibleContent>
-    </Collapsible>
+          Add test grid
+        </Button>
+      </AlertAction>
+    </Alert>
+  )
+}
+
+/**
+ * The plate's PCB in one line, for Prepare: the step it is at, what needs attention, and the PCB
+ * tab, where it is made step by step.
+ */
+export function PcbProcessSummary({ plate }: { plate: Plate }) {
+  const workspace = useWorkspaceStore()
+  const navigate = useNavigate()
+  const states = pcbTabSteps(plate)
+  const next = states.findIndex((state) => state.next)
+  const attention = states.filter(
+    ({ status, done }) =>
+      !done && (status === "out-of-order" || status === "missing")
+  ).length
+  let at = "all steps done"
+  if (next >= 0)
+    at = `step ${next + 1} of ${states.length} · ${states[next].step.label}`
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <CircuitBoard className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate" title={`PCB · ${at}`}>
+        PCB · {at}
+      </span>
+      {attention > 0 && (
+        <Badge
+          variant="secondary"
+          className="font-numeric"
+          title={`${attention} steps missing or out of order`}
+        >
+          {attention}
+        </Badge>
+      )}
+      <Button
+        variant="outline"
+        size="xs"
+        onClick={() => {
+          workspace.dispatch({ type: "plate.select", plateId: plate.id })
+          void navigate({ to: "/pcb" })
+        }}
+      >
+        Open in PCB tab
+      </Button>
+    </div>
   )
 }

@@ -32,8 +32,9 @@ import { PROJECT_LIMITS } from "./step-nc"
  * Version 12: reference geometry and material appearance are retained on each plate.
  * Version 11: an operation can be suppressed, which an earlier version would run.
  * Version 13: the laser material library; earlier projects have none.
+ * Version 14: a plate's PCB progress, the steps of making its board done; earlier plates have none.
  */
-export const PROJECT_SCHEMA_VERSION = 13
+export const PROJECT_SCHEMA_VERSION = 14
 
 /** The workspace fields a project stores exactly as the workspace holds them. */
 type WorkspaceData = Pick<

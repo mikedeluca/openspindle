@@ -151,6 +151,7 @@ See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses
 - A tool library with Fusion 360 import and Makera, Genmitsu, SpeTool, Dreanique and FoxAlien catalogs
 - STEP-NC project files with Save/Save As, a centered filename and unsaved-change marker, and NC export with the plate's setup
 - Built-in PCB preparation from KiCad Gerber and Excellon files, using your local pcb2gcode installation; solder mask is cleared off the pads by milling (a flat end mill, V-bit or spring-loaded engraver, inside a pad inset) or by the laser
+- A **PCB** tab that walks through making a board step by step (the blank and files, pins, height map, copper, mask by hand, clearing the mask, silkscreen, holes, outline): each step's settings beside the 3D view, Run this step, progress saved with the project and marked by completed jobs, and Flip board for the back
 - Parametric watch dial **Patterns / Textures**: edit mathematical XYZ formulas, explore guilloché presets with sliders, preview and export G-code, or add a reusable Pattern operation from Prepare
 - Error reports and logs under your control; no account or cloud service
 - An app for Windows, and a signed and notarized app for Apple silicon and Intel Macs, that update themselves
@@ -207,7 +208,7 @@ If something behaves differently, **Help › Export Protocol Trace…** saves th
 - [Metrology](docs/metrology.md), [probe calibration](docs/probe-calibration.md) and [manual hardware test checklist](TESTING-NOW.md)
 - [Guided workshop](docs/guided-workshop.md): setup, facing, cutting presets, measurement proposals, reusable processes, material removal and simulator trials
 - [Probing](docs/probing.md): [Z surface](docs/touch-off.md), [height map](docs/height-map.md), [outline trace](docs/outline-trace.md), and [corners and centres](docs/3d-probing.md) with the 3D probe
-- [PCB operations](docs/pcb.md) from KiCad Gerber and Excellon files, their [process order](docs/pcb.md#process-order), and setting up pcb2gcode, with [dowel holes](docs/dowel-holes.md) to put a board back or flip it on locating pins
+- [PCB operations](docs/pcb.md) from KiCad Gerber and Excellon files, the [PCB tab](docs/pcb.md#pcb-tab), their [process order](docs/pcb.md#process-order), and setting up pcb2gcode, with [dowel holes](docs/dowel-holes.md) to put a board back or flip it on locating pins
 - [Laser](docs/laser.md): the Z1 laser module, PCB mask and silkscreen, the test grid and the laser material library
 - [Patterns / Textures](docs/patterns.md): a standalone Rust/WASM formula generator, ten engraving presets, and editing a Spinnvill operation
 - [Fusion 360](docs/fusion360.md): install the add-in, connect, and import and update NC programs
