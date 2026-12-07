@@ -53,7 +53,7 @@ Either way, passes alternate the line direction: along X on the first pass, alon
 | Passes       | 2            | 1                  | Times over each shape (each shape) or over the layer (raster)        |
 | Focus height | 0 mm         | 0 mm               | The work Z it burns at; 0 puts the focus on the work surface         |
 
-Set the work Z origin on the board's surface. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
+Set the work Z origin on the board's surface. A focus height above it is deliberate: the design rules' check that an operation cuts only above the stock reports a laser operation only when it burns more than 20 mm over the stock top, the top of the Focus height range. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
 
 ### Copper pour against isolated pads
 
