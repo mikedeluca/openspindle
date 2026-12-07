@@ -21,6 +21,7 @@ import type {
   TransferStep,
 } from "./job-view"
 import { StageCard } from "./stage-card"
+import { ReleaseVacuum } from "./vacuum-hold-down"
 
 const TRANSFER_TEXT: Record<
   TransferStep,
@@ -183,6 +184,7 @@ export function EndedStage({ view }: { view: JobViewOf<"ended"> }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      <ReleaseVacuum />
       <JobProgressDetails job={view.job} subject={view.session} />
       <JobFaults job={view.job} />
       <ResumeJobButton view={view} />

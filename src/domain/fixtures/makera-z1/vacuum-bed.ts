@@ -68,6 +68,8 @@ export class Z1VacuumBed extends Fixture {
   readonly kind = "vacuum-bed"
   readonly color = MACHINED_ALUMINIUM.color
   override readonly finish = MACHINED_ALUMINIUM
+  /** Its suction runs on the extend-out port, the Z1's vacuum output, with the hoses reversed. */
+  override readonly holdDown = "vacuum"
   readonly defaultPosition: Point3 = ON_BED
   readonly model: FixtureModel = {
     source: { kind: "bundled", url: "/models/makera-z1-vacuum-bed.glb" },

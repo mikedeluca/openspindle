@@ -327,3 +327,13 @@ export function fixtureRegisteredPosition(
     model?.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
   return fixture?.registeredPosition(anchors) ?? null
 }
+
+/**
+ * How a fixture model holds the stock down itself (`Fixture.holdDown`): as the fixture whose
+ * bundled model it draws does; null for other models.
+ */
+export function fixtureModelHoldDown(model: FixtureModel) {
+  const fixture =
+    model.source.kind === "bundled" ? BY_MODEL.get(model.source.url) : null
+  return fixture?.holdDown ?? null
+}

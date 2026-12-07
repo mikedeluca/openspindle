@@ -80,6 +80,18 @@ PCB operations ([PCB](pcb.md)) are also checked outside the project's rules, as 
 | An operation machines from another side, or mirrors about another X, than the plate's copper                                   | `pcb/same-side`     | Prepare, Run checklist     | Align (a drill or outline, or the flip axis on the same side); otherwise Edit     |
 | Copper isolation without a height map: the plate probes none and the connected machine applies none                            | `pcb/height-map`    | Run checklist (connected)  | Add height map                                                                    |
 
+## Vacuum bed hold-down
+
+A plate on a vacuum bed whose vacuum the machine's port switches ([models.md](models.md#vacuum-bed)) keeps its vacuum on from the program's start to its end. These checks are not settings of the project: they are reported with the plate's other problems, in Prepare and under **Plate compiles** before Run, where an error blocks Run.
+
+| Check                      | Id                          | What breaks it                                                                                                                                                     | Severity |
+| -------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| Assists keep the vacuum on | `hold-down/assists`         | The plate's **Vacuum** assist On (the vacuum follows the spindle, so a spindle stop releases the stock) or **Bed cleaning** On (its sweep switches the vacuum off) | error    |
+| Vacuum held to the end     | `hold-down/releases`        | An operation's NC switches the vacuum off or sets it to switch off: on the Z1 `M852`, `M331`, `M332`, `M331.2` or `M486.1`                                         | error    |
+| Cuts held by the vacuum    | `hold-down/cuts-unheld`     | A cutting move of an operation while the vacuum is not on                                                                                                          | error    |
+| Cut parts stay held        | `hold-down/released-at-end` | **Release vacuum: At end of job** with a last operation that cuts down to the stock's bottom                                                                       | warning  |
+| Vacuum port left alone     | `hold-down/port-switched`   | Switched by hand at the vacuum: an operation's NC switches the machine's vacuum port, which may switch the bed's suction with the hoses reversed                   | warning  |
+
 ## What is measured
 
 The move rules are checked on the plate's program as it runs: every operation combined, in order, with the plate's tool numbers.
