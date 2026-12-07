@@ -166,9 +166,11 @@ const plotOriginBottomLeft: StageRule<"operation"> = {
 }
 
 /**
- * A PCB operation that machines from another side than its plate's reference operation
- * (`referenceSide`), or mirrors about another X on the back, with both sides; null where it
- * machines alike, or is the reference.
+ * How a PCB operation machines against its plate's reference operation (`referenceSide`): null
+ * where alike, or where it is the reference; `other-layer` for a layer whose file puts it on the
+ * other side than the reference's own layer (a front silkscreen with back copper), which belongs
+ * on a plate of its own for that side; `misaligned` otherwise: a drill file or the outline from
+ * another side, or a flip about another X, whose cuts would not line up with the board.
  */
 function sideMismatch({ operation, plate }: OperationRuleSubject) {
   const side = pcbSide(operation)
@@ -180,18 +182,26 @@ function sideMismatch({ operation, plate }: OperationRuleSubject) {
     sameSide(side, reference.side)
   )
     return null
-  return { side, reference }
+  const otherLayer =
+    side.fixed && reference.side.fixed && side.side !== reference.side.side
+  return { side, reference, otherLayer }
 }
+
+const misaligned = (subject: OperationRuleSubject) =>
+  sideMismatch(subject)?.otherLayer === false
+
+const otherSideLayer = (subject: OperationRuleSubject) =>
+  sideMismatch(subject)?.otherLayer === true
 
 const sameBoardSide: StageRule<"operation"> = {
   id: "pcb/same-side",
   stage: "operation",
   label: "PCB machined from one side",
   description:
-    "A plate's PCB operations machine one board in one setup: its copper, holes and outline line up only when all of them machine from the same side, mirrored about the same X on the back.",
-  severity: "warning",
+    "A plate's PCB operations machine one board in one setup: its holes and outline line up with its copper only when they machine from the copper's side, mirrored about the same X on the back.",
+  severity: "error",
   configurable: false,
-  test: (subject) => !sideMismatch(subject),
+  test: (subject) => !misaligned(subject),
   explain: ({ first }) => {
     const mismatch = sideMismatch(first)
     const { name } = first.operation
@@ -200,7 +210,7 @@ const sameBoardSide: StageRule<"operation"> = {
         ? `${name} machines from ${sideText(mismatch.side)}, but ${mismatch.reference.operation.name} from ${sideText(mismatch.reference.side)}, so its cuts would not line up with the board.`
         : `${name} machines from another side than the plate's other PCB operations.`,
       advice:
-        "Machine every PCB operation of a plate from the same side, mirrored about the same X on the back. A board milled on both sides takes a plate for each side.",
+        "Machine the holes and outline from the copper's side, mirrored about the same X on the back: Align sets them to match.",
       about: operationSubject(first.operation.id),
     }
   },
@@ -209,12 +219,7 @@ const sameBoardSide: StageRule<"operation"> = {
     // decides their side, only its axis.
     offer: (failure) => {
       const mismatch = sideMismatch(failure.first)
-      if (
-        !mismatch ||
-        (mismatch.side.fixed &&
-          mismatch.side.side !== mismatch.reference.side.side)
-      )
-        return editOperation.offer(failure)
+      if (!mismatch || mismatch.otherLayer) return editOperation.offer(failure)
       const { side, mirrorAxis } = mismatch.reference.side
       return [
         {
@@ -227,6 +232,39 @@ const sameBoardSide: StageRule<"operation"> = {
     },
   },
 }
+
+const otherSideLayers: StageRule<"operation"> = {
+  id: "pcb/other-side-layer",
+  stage: "operation",
+  label: "PCB layers of the other side on their own plate",
+  description:
+    "A layer of the board's other side, such as a front silkscreen on a board whose copper is on the back, is made with the board flipped: on a plate of its own for that side, not in the same setup as the copper.",
+  severity: "warning",
+  configurable: false,
+  test: (subject) => !otherSideLayer(subject),
+  explain: ({ first }) => {
+    const mismatch = sideMismatch(first)
+    const { name } = first.operation
+    return {
+      problem: mismatch
+        ? `${name} works ${sideText(mismatch.side)}, but ${mismatch.reference.operation.name} ${sideText(mismatch.reference.side)}: they cannot run in one setup.`
+        : `${name} works the other side of the board than the plate's copper.`,
+      advice:
+        "Suppress it on this plate and make it on a plate of its own for that side, with the board flipped onto its alignment pins.",
+      about: operationSubject(first.operation.id),
+    }
+  },
+  fixes: editOperation,
+}
+
+/**
+ * The checks of a plate's board as a whole: its holes and outline from its copper's side, and
+ * the other side's layers apart. The design rule check lists them with the moves' problems.
+ */
+export const PCB_SIDE_RULES: readonly StageRule<"operation">[] = [
+  sameBoardSide,
+  otherSideLayers,
+]
 
 /** Whether an operation isolates copper: a PCB operation of a Front or Back copper file. */
 function isolatesCopper({ source }: Operation): boolean {
@@ -281,7 +319,7 @@ const copperHeightMap: StageRule<"run"> = {
 export const PCB_RULES: readonly StageRule<"operation">[] = [
   plotOriginBottomLeft,
   boardOnStock,
-  sameBoardSide,
+  ...PCB_SIDE_RULES,
 ]
 
 /** What a plate's PCB operations depend on in the machine: a height map under copper isolation. */

@@ -39,10 +39,13 @@ function machinedValues(operation: Operation, data: PCBOperationData): Values {
   return { ...DEFAULTS, ...(generated ?? data.values) }
 }
 
-/** The side a file's role machines from, where its role decides it (copper and mask). */
+/**
+ * The side a file's role machines from, where its role decides it: a layer of one side (copper,
+ * mask, and any other layer role named for its side, as "front-…" or "back-…").
+ */
 function roleSide(role: string): BoardSide | null {
-  if (role === "front" || role === "front-mask") return "front"
-  if (role === "back" || role === "back-mask") return "back"
+  if (role === "front" || role.startsWith("front-")) return "front"
+  if (role === "back" || role.startsWith("back-")) return "back"
   return null
 }
 
