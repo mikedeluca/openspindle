@@ -133,13 +133,22 @@ function selectedPathLines(
  * Program lines to highlight: the selected sections, else the selected paths that run, else
  * those of the problem shown while its operation stays selected, else the selected operation.
  */
-function useHighlightedLines(shown: Diagnostic | null) {
+function useHighlightedLines(
+  shown: Diagnostic | null,
+  operations: readonly string[] | undefined
+) {
   const plate = useSelectedPlate()
   const compiled = useCompiledPlate(plate)
   const selection = useSectionSelection()
   const { operationId } = usePrepareSelection()
   return useMemo(() => {
     if (!plate || !compiled) return []
+    if (operations) {
+      const ids = new Set(operations)
+      return compiled.spans
+        .filter((span) => ids.has(span.operationId))
+        .map((span) => ({ start: span.startLine, end: span.endLine }))
+    }
     const sections = selectedSections(plate, compiled, selection)
     if (sections.length)
       return sections.map((section) => ({
@@ -152,7 +161,7 @@ function useHighlightedLines(shown: Diagnostic | null) {
       return shown.lines.map((lines) => ({ ...lines }))
     const span = compiled.spans.find((item) => item.operationId === operationId)
     return span ? [{ start: span.startLine, end: span.endLine }] : []
-  }, [plate, compiled, selection, operationId, shown])
+  }, [plate, compiled, selection, operationId, shown, operations])
 }
 
 /** The program lines of hidden operations, by plate: what the Prepare view leaves out. */
@@ -326,7 +335,18 @@ function usePickTargets(
  */
 export function PrepareViewer({
   preview,
-}: { preview?: React.ComponentProps<typeof BedViewer>["preview"] } = {}) {
+  highlight,
+  onSelectPlate,
+}: {
+  preview?: React.ComponentProps<typeof BedViewer>["preview"]
+  /**
+   * The operations whose program lines are highlighted, such as a PCB step's, in place of the
+   * Prepare selection's.
+   */
+  highlight?: readonly string[]
+  /** What picking a plate does; selects it in Prepare without. */
+  onSelectPlate?: (plateId: string) => void
+} = {}) {
   const plates = useWorkspaceViewerPlates()
   const plate = useSelectedPlate()
   const selection = usePrepareSelection()
@@ -334,7 +354,7 @@ export function PrepareViewer({
   const [style] = useVisualStyle()
   const focus = useProblemFocus()
   const shown = useShownProblem()
-  const highlighted = useHighlightedLines(shown?.diagnostic ?? null)
+  const highlighted = useHighlightedLines(shown?.diagnostic ?? null, highlight)
   const hidden = useHiddenLines()
   const hiddenFixtures = useHiddenFixtureIds()
   const ghosts = useGhosts()
@@ -421,7 +441,7 @@ export function PrepareViewer({
         preview={preview}
         plates={plates}
         selectedPlateId={plate?.id ?? null}
-        onSelectPlate={selection.selectPlate}
+        onSelectPlate={onSelectPlate ?? selection.selectPlate}
         selectedLineRanges={highlighted}
         hiddenLineRanges={hidden}
         hiddenFixtures={hiddenFixtures}

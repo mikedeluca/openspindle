@@ -22,7 +22,7 @@ import {
 import { linkOf } from "@/features/files/linked-file-field"
 import { closeDialog } from "@/features/shell/dialogs"
 import { useHost } from "@/platform/host-context"
-import { usePrepareSelection } from "@/features/prepare/plate-tree/use-prepare-selection"
+import { useShowOperation } from "./tab/use-show-operation"
 import { pcbJobActive, pcbLocked, usePcbLocked } from "./use-pcb-locked"
 import { LIMITS } from "@/domain/pcb/manifest.mjs"
 import { ACCEPT, hasAcceptedExtension, matchInputs } from "@/domain/pcb/inputs"
@@ -56,7 +56,7 @@ export function ImporterView({
   const plates = useWorkspace((state) => state.plates)
   const selected = useWorkspace(selectedPlate)
   const context = useImportContext()
-  const selection = usePrepareSelection()
+  const show = useShowOperation()
   const plate = plates.find((item) => item.id === plateId) ?? selected
   const input = useRef<HTMLInputElement>(null)
   const readLock = useRef(false)
@@ -157,7 +157,7 @@ export function ImporterView({
           })
         const result = workspace.dispatch({ type: "batch", commands })
         if (!result.ok) throw new Error(result.error)
-        selection.selectOperation(target.id, operations[0].id)
+        show(target.id, operations[0].id)
         onClose()
       } catch (problem) {
         if (!isActive()) return

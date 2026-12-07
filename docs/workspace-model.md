@@ -27,6 +27,7 @@ A plate is one setup on the machine bed and the program machined from it. Its `n
 - **Operations**: the programs the plate runs, in order.
 - **Groups**: named selections of program sections, by stable section id.
 - **Notices**: what an import changed, until the user dismisses them.
+- **PCB progress** (`pcbProgress`): the steps of making the plate's board that are done, which the [PCB tab](pcb.md#pcb-tab) marks (`plate.pcbProgress`, an edit Undo takes back); absent while none is. Saved with the project (format 14), not in an exported plate.
 
 The coloured X, Y and Z labels at the work origin face the camera and use vector geometry, so they stay sharp as the view zooms.
 
@@ -140,7 +141,7 @@ The design rules ([design-rules.md](design-rules.md)) are the rules a project se
 
 ## Commands
 
-`applyCommand(state, command)` is the only writer: it returns the next state or a reason. Commands cover plates (add, remove, select, move, rename, setup, move a setup item, dismiss a notice), fixtures (add, remove, update, lock, set the bed, use the device's defaults, take an edited definition), operations (add, remove, move, rename, pause before, source with an expected revision, its tool assignments), the tool table (assign, renumber), groups, the libraries (`library.tools`, `library.stocks`, `library.laserMaterials`, which checks each material and refuses repeated ids), saving the project (its file name), height maps, the rule settings, anchor synchronisation, replacing the whole workspace (opening a project) and batches that apply several commands atomically. `WorkspaceStore` wraps it in a TanStack Store.
+`applyCommand(state, command)` is the only writer: it returns the next state or a reason. Commands cover plates (add, remove, select, move, rename, setup, move a setup item, dismiss a notice, mark PCB steps done), fixtures (add, remove, update, lock, set the bed, use the device's defaults, take an edited definition), operations (add, remove, move, rename, pause before, source with an expected revision, its tool assignments), the tool table (assign, renumber), groups, the libraries (`library.tools`, `library.stocks`, `library.laserMaterials`, which checks each material and refuses repeated ids), saving the project (its file name), height maps, the rule settings, anchor synchronisation, replacing the whole workspace (opening a project) and batches that apply several commands atomically. `WorkspaceStore` wraps it in a TanStack Store.
 
 ## Undo and redo
 

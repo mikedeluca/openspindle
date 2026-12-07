@@ -266,7 +266,7 @@ const maskBeforeHoles: StageRule<"operation"> = {
     return {
       problem: `${operationLabel(first.operation)} clears the mask after ${holes ? operationLabel(holes) : "the holes"}: the mask applied before it fills holes already drilled.`,
       advice:
-        "Put the holes after clearing the mask and burning the silkscreen: Reorder to recommended in the plate's PCB process does.",
+        "Put the holes after clearing the mask and burning the silkscreen: Reorder to recommended in the PCB tab does.",
       about: operationSubject(first.operation.id),
     }
   },
@@ -298,7 +298,7 @@ const heightMapFirst: StageRule<"operation"> = {
     return {
       problem: `${operationLabel(first.operation)} probes after ${mask ? operationLabel(mask) : "the mask is cleared"}: the probe touches mask rather than copper, and the copper isolated before it followed none.`,
       advice:
-        "Probe the height map before the copper isolation, on the bare copper: Reorder to recommended in the plate's PCB process does.",
+        "Probe the height map before the copper isolation, on the bare copper: Reorder to recommended in the PCB tab does.",
       about: operationSubject(first.operation.id),
     }
   },
@@ -319,27 +319,39 @@ const DEFAULT_MILLDRILL = (() => {
   return field?.type === "number" ? field.default : 0
 })()
 
+/** The end mill a Mill drill operation circles its holes with, mm; null for any other. */
+export function millDrillCutter(operation: Operation): number | null {
+  const { source } = operation
+  if (source.kind !== "pcb" || pcbStepOf(operation) !== "holes") return null
+  const data = readData(source.data)
+  if (!data || drillMethod(data) !== "mill") return null
+  const values = data.generatedValues ?? data.values
+  const chosen = Number(values.milldrillDiameter)
+  const cutter = chosen > 0 ? chosen : DEFAULT_MILLDRILL
+  return cutter > 0 ? cutter : null
+}
+
 /**
- * A Mill drill operation's widest hole and end mill, mm, where the hole is too wide for it: more
- * than three times the mill, or over 2.5 mm with a mill under 1 mm. Null for any other.
+ * Whether a hole is too wide for the end mill circling it: more than three times the mill, or
+ * over 2.5 mm with a mill under 1 mm.
+ */
+export const holeTooWideForCutter = (hole: number, cutter: number) =>
+  hole > HOLE_TO_CUTTER * cutter || (hole > WIDE_HOLE && cutter < SMALL_CUTTER)
+
+/**
+ * A Mill drill operation's widest hole and end mill, mm, where the hole is too wide for it
+ * (`holeTooWideForCutter`). Null for any other.
  */
 function wideMilledHole(
   subject: OperationRuleSubject
 ): { readonly hole: number; readonly cutter: number } | null {
+  const cutter = millDrillCutter(subject.operation)
   const { source } = subject.operation
-  if (source.kind !== "pcb") return null
+  if (cutter === null || source.kind !== "pcb") return null
   const data = readData(source.data)
-  if (!data || pcbStepOf(subject.operation) !== "holes") return null
-  if (drillMethod(data) !== "mill") return null
-  const values = data.generatedValues ?? data.values
-  const chosen = Number(values.milldrillDiameter)
-  const cutter = chosen > 0 ? chosen : DEFAULT_MILLDRILL
-  const hole = holeDiameters(data.file.content).at(0)
-  if (!(cutter > 0) || hole === undefined) return null
-  const wide =
-    hole > HOLE_TO_CUTTER * cutter ||
-    (hole > WIDE_HOLE && cutter < SMALL_CUTTER)
-  return wide ? { hole, cutter } : null
+  const hole = data ? holeDiameters(data.file.content).at(0) : undefined
+  if (hole === undefined) return null
+  return holeTooWideForCutter(hole, cutter) ? { hole, cutter } : null
 }
 
 const milledHoleCutter: StageRule<"operation"> = {
@@ -371,7 +383,7 @@ export const PCB_PROCESS_RULES: readonly StageRule<"operation">[] = [
   milledHoleCutter,
 ]
 
-/** The rules whose findings the PCB process shows. */
+/** The rules whose findings the PCB tab shows with its steps. */
 export const PCB_PROCESS_RULE_IDS: ReadonlySet<string> = new Set([
   ...PCB_PROCESS_RULES.map(({ id }) => id),
   "pcb/mask-height-map",

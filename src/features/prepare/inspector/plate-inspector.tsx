@@ -10,7 +10,7 @@ import { useKeyedDiagnostics } from "@/app/workspace/use-plate-diagnostics"
 import { diagnosticOperation } from "@/domain/diagnostics"
 import { DiagnosticsList } from "./diagnostics-list"
 import { makesPcb } from "@/domain/pcb/process"
-import { PcbProcessCard } from "@/features/pcb/pcb-process-card"
+import { PcbProcessSummary } from "@/features/pcb/pcb-step-actions"
 import { PlateFixturesPanel } from "./plate-fixtures-panel"
 import { PlateSetupPanel, PlateStockPanel } from "./plate-setup-panel"
 import { PlateToolsPanel } from "./plate-tools-panel"
@@ -76,8 +76,8 @@ export function PlateInspector({
         </div>
       )}
       {makesPcb(plate) && (
-        <div className="flex max-h-[50%] shrink-0 flex-col overflow-y-auto border-b px-3 py-2">
-          <PcbProcessCard plate={plate} />
+        <div className="shrink-0 border-b px-3 py-2">
+          <PcbProcessSummary plate={plate} />
         </div>
       )}
       <Tabs

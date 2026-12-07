@@ -52,6 +52,8 @@ import {
   withAnchors,
   withTouchedWorkOrigin,
 } from "../plate/work-origin"
+import { withStepsDone } from "../pcb/progress"
+import type { PcbTabStepId } from "../pcb/progress"
 import { fail, normalizeText, ok, schemaIssue } from "../primitives"
 import {
   RuleSettingsSchema,
@@ -224,6 +226,12 @@ export type WorkspaceCommand =
       /** Only connection adoption replaces the empty starter plate's default fixtures. */
       readonly useDefaults?: boolean
     }
+  /** Marks steps of making the plate's PCB done, or not done (the PCB tab's progress). */
+  | ({
+      readonly type: "plate.pcbProgress"
+      readonly steps: readonly PcbTabStepId[]
+      readonly done: boolean
+    } & PlateTarget)
   | ({
       readonly type: "operation.add"
       readonly operation: Operation
@@ -739,6 +747,23 @@ function commandResult(
           notices: plate.notices.filter((item) => item.id !== command.noticeId),
         })
       )
+    case "plate.pcbProgress":
+      return updatePlate(state, command.plateId, (plate) => {
+        const before = plate.pcbProgress?.done ?? []
+        const progress = withStepsDone(
+          plate.pcbProgress,
+          command.steps,
+          command.done
+        )
+        const after = progress?.done ?? []
+        if (
+          after.length === before.length &&
+          after.every((step, index) => step === before[index])
+        )
+          return ok(plate)
+        const { pcbProgress: _progress, ...rest } = plate
+        return ok(progress ? { ...rest, pcbProgress: progress } : rest)
+      })
     case "operation.add":
       return updatePlate(state, command.plateId, (plate) => {
         if (plate.operations.length >= 100)
