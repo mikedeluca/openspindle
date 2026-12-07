@@ -17,7 +17,7 @@ export const stockOverhangsVacuumBed: StageRule<"move"> = {
   }),
 }
 
-/** The setup rules any machine has (`stockPlacementViolations` checks them); the Z1's are its own. */
+/** The stock placement rules any machine has (`stockPlacementViolations` checks them); the Z1's are its own. */
 export const STOCK_PLACEMENT_RULES: readonly StageRule<"move">[] = [
   stockOverhangsVacuumBed,
 ]

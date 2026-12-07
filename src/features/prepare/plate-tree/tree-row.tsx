@@ -228,10 +228,10 @@ function IconAction({
   )
 }
 
-/** How an operation works the stock, as a small badge after its name; none for an NC program. */
 /** A small badge after an operation's name, so the name keeps the row's width. */
 const COMPACT_BADGE = "h-4 shrink-0 px-1 text-[0.625rem] font-normal"
 
+/** How an operation works the stock, as a small badge after its name; none for an NC program. */
 function MethodBadge({ operation }: { operation: Operation }) {
   const method = operationMethod(operation)
   if (!method) return null
@@ -959,7 +959,7 @@ function OperationRow(
           <Icon className={cn(suppressed && SUPPRESSED)} />
           <span
             className={cn(
-              "min-w-0 flex-1 truncate",
+              "min-w-0 flex-1 truncate text-left",
               suppressed && "text-muted-foreground"
             )}
           >
