@@ -3,7 +3,7 @@ import type { PlateAssists } from "@/machine/contract"
 import { stockCuts } from "../compile/stock-depth"
 import type { CompiledPlate, OperationSpan } from "../compile/compile"
 import { PLATE_SUBJECT, operationSubject } from "../diagnostics"
-import { fixtureModelHoldDown, kitForSetup } from "../fixtures/catalog"
+import { fixtureModelHoldDownKind, kitForSetup } from "../fixtures/catalog"
 import type { KitSubject } from "../fixtures/catalog"
 import { namedFixtures } from "../fixtures/definitions"
 import type { FixtureInstance } from "../fixtures/definitions"
@@ -58,7 +58,7 @@ export function plateHoldDown(setup: HoldDownSetup): VacuumHoldDown | null {
     ({ instance }) =>
       instance.enabled &&
       !!instance.definition.model &&
-      fixtureModelHoldDown(instance.definition.model) === "vacuum"
+      fixtureModelHoldDownKind(instance.definition.model) === "vacuum"
   )
   if (!bed) return null
   const settings = setup.holdDown ?? DEFAULT_HOLD_DOWN
