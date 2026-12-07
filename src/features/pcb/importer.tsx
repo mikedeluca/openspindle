@@ -11,7 +11,8 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { targetPlate } from "@/app/workspace/defaults"
+import { referenceLaserMaterials, targetPlate } from "@/app/workspace/defaults"
+import { missingSeeds } from "@/domain/laser/laser-material"
 import { createOperation } from "@/domain/operations/operation"
 import type { Operation } from "@/domain/operations/operation"
 import type { WorkspaceCommand } from "@/domain/workspace/workspace"
@@ -184,25 +185,45 @@ export function ImporterView({
         // Sides, flip axis and tools for the board as a whole, with the plate's files.
         const suppressed: Skipped[] = []
         const laser = kitForPlate(target).laser
-        const operations = importDefaults(
+        // The library's laser materials, then the reference ones it lacks, as a layer offers them.
+        const library = workspace.state.laserMaterials
+        const offered = [
+          ...library,
+          ...missingSeeds(
+            library,
+            referenceLaserMaterials(),
+            workspace.state.tools
+          ),
+        ]
+        const defaults = importDefaults(
           read,
           plateFiles(target),
           workspace.state.tools,
           target.setup.stock?.material,
-          laser && {
-            materials: workspace.state.laserMaterials,
-            picks: laser.pcbMaterials,
+          laser && { materials: offered, picks: laser.pcbMaterials }
+        )
+        // A reference material a layer takes is saved to the library with the import.
+        const taken = new Set(
+          defaults.flatMap(({ data }) =>
+            data.laserMaterial ? [data.laserMaterial.id] : []
+          )
+        )
+        const saved = new Set(library.map((material) => material.id))
+        const added = offered.filter(
+          (material) => taken.has(material.id) && !saved.has(material.id)
+        )
+        const operations = defaults.map(
+          ({ data, suppressed: reason }): Operation => {
+            const operation = createOperation(operationName(data), {
+              kind: "pcb",
+              data,
+              nc: null,
+            })
+            if (!reason) return operation
+            suppressed.push({ name: data.file.name, reason })
+            return { ...operation, suppressed: true }
           }
-        ).map(({ data, suppressed: reason }): Operation => {
-          const operation = createOperation(operationName(data), {
-            kind: "pcb",
-            data,
-            nc: null,
-          })
-          if (!reason) return operation
-          suppressed.push({ name: data.file.name, reason })
-          return { ...operation, suppressed: true }
-        })
+        )
         if (!operations.length)
           throw new Error(
             [
@@ -224,6 +245,11 @@ export function ImporterView({
           plateId: target.id,
           operation,
         }))
+        if (added.length)
+          commands.unshift({
+            type: "library.laserMaterials",
+            materials: [...library, ...added],
+          })
         if (target !== plate)
           commands.unshift({
             type: "plates.add",
