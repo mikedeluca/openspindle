@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import type { DragEvent } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { FileUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -38,15 +39,18 @@ const MAX_FILES = 50
 
 /**
  * Import creates one pending operation per recognized file on the plate; each operation
- * keeps its own file and settings and is configured in the editor.
+ * keeps its own file and settings and is configured in the editor. `compact`, it is an Add
+ * files button, which files can also be dropped on, in place of the drop zone.
  */
 export function ImporterView({
   plateId,
   disabled = false,
+  compact = false,
   onClose = closeDialog,
 }: {
   plateId?: string
   disabled?: boolean
+  compact?: boolean
   onClose?: () => void
 }) {
   const workspace = useWorkspaceStore()
@@ -190,20 +194,61 @@ export function ImporterView({
   if (plate)
     target = `Add operations to ${plateLabel(plate, plates.indexOf(plate))} · ${plate.setup.stock?.name ?? "No stock assigned"}`
 
+  const drop = {
+    onDragOver: (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      void selectFiles(Array.from(event.dataTransfer.files))
+    },
+  }
+  const chooser = (
+    <Input
+      ref={input}
+      hidden
+      type="file"
+      multiple
+      accept={ACCEPT}
+      aria-label="Choose PCB source files"
+      disabled={inactive}
+      onChange={(event) => {
+        void selectFiles(Array.from(event.target.files ?? []))
+        event.target.value = ""
+      }}
+    />
+  )
+  const errorLine = error && <p role="alert">{error}</p>
+
+  if (compact)
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex" {...drop}>
+          {chooser}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={inactive}
+            title="Gerber and drill files, chosen or dropped here: each becomes an operation on this plate."
+            onClick={() => input.current?.click()}
+          >
+            <FileUp data-icon="inline-start" />
+            {reading ? "Importing files…" : "Add files…"}
+          </Button>
+        </div>
+        {errorLine}
+      </div>
+    )
+
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <FieldDescription>{target}</FieldDescription>
       <div
         className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-6"
-        onDragOver={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          void selectFiles(Array.from(event.dataTransfer.files))
-        }}
+        {...drop}
       >
         <FileUp />
         <span>Drop Gerber and drill files here</span>
@@ -212,19 +257,7 @@ export function ImporterView({
           detected automatically; unrelated files are ignored. Select an
           operation to choose its tool and settings.
         </FieldDescription>
-        <Input
-          ref={input}
-          hidden
-          type="file"
-          multiple
-          accept={ACCEPT}
-          aria-label="Choose PCB source files"
-          disabled={inactive}
-          onChange={(event) => {
-            void selectFiles(Array.from(event.target.files ?? []))
-            event.target.value = ""
-          }}
-        />
+        {chooser}
         <Button
           type="button"
           variant="outline"
@@ -234,7 +267,7 @@ export function ImporterView({
           {reading ? "Importing files…" : "Choose files"}
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {errorLine}
     </div>
   )
 }

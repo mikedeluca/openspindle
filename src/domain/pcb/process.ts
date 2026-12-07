@@ -26,6 +26,8 @@ export type PcbStepId =
 export type PcbStep = {
   readonly id: PcbStepId
   readonly label: string
+  /** A shorter label, where the step is named in a list or a line; absent, `label`. */
+  readonly short?: string
   /** What the step does and why it is where it is. */
   readonly description: string
   /** Done by hand between operations: no operation makes it. */
@@ -66,6 +68,7 @@ export const PCB_PROCESS: readonly PcbStep[] = [
   {
     id: "mask-applied",
     label: "Sand, then apply and cure solder mask",
+    short: "Apply solder mask",
     description:
       "By hand, with the board on its pins: what clears the mask and the holes come after it.",
     manual: true,
@@ -92,6 +95,10 @@ export const PCB_PROCESS: readonly PcbStep[] = [
     description: "Last: it frees the board from the stock.",
   },
 ]
+
+/** How a step is named in a list or a line: its short label, else its label. */
+export const stepShortLabel = (step: Pick<PcbStep, "label" | "short">) =>
+  step.short ?? step.label
 
 const RANK = new Map(PCB_PROCESS.map(({ id }, index) => [id, index]))
 

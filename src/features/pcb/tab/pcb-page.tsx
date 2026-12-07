@@ -33,7 +33,7 @@ import {
 import { diagnosticOperation } from "@/domain/diagnostics"
 import { pcbTabSteps } from "@/domain/pcb/board-steps"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
-import { makesPcb, pcbStepOf } from "@/domain/pcb/process"
+import { makesPcb, pcbStepOf, stepShortLabel } from "@/domain/pcb/process"
 import type { PcbTabStepId } from "@/domain/pcb/progress"
 import { plateLabel } from "@/domain/plate/plate"
 import type { Plate } from "@/domain/plate/plate"
@@ -49,6 +49,7 @@ import { useBoardProblems } from "./board-panel"
 import { StepList } from "./step-list"
 import { StepPanel } from "./step-panel"
 import { useFlipBoard } from "./use-step-actions"
+import { useStepFrame } from "./use-step-frame"
 
 /** The plates among which one is chosen, labelled as the plate tree labels them. */
 function PlateSelect({
@@ -206,6 +207,7 @@ function PcbWorkspace({
       state.step.id === "board" ? [] : state.operations.map(({ id }) => id),
     [state]
   )
+  const frame = useStepFrame(plate, state)
   const next = states.findIndex((item) => item.next)
   const layout = useDefaultLayout({
     id: "spinnvill-pcb",
@@ -253,7 +255,7 @@ function PcbWorkspace({
                 <>
                   Step <span className="font-numeric">{next + 1}</span> of{" "}
                   <span className="font-numeric">{states.length}</span> ·{" "}
-                  {states[next].step.label}
+                  {stepShortLabel(states[next].step)}
                 </>
               )}
             </p>
@@ -268,24 +270,33 @@ function PcbWorkspace({
               onSelect={(id) => show({ step: id })}
             />
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2 border-t p-3">
-            <ReorderButton plate={plate} />
-            <ReasonButton
-              label="Flip board"
-              reason={flip.reason}
-              variant="outline"
-              size="xs"
-              onClick={flip.flip}
-            >
-              <FlipHorizontal2 data-icon="inline-start" />
-              Flip board
-            </ReasonButton>
+          <div className="flex shrink-0 flex-col gap-2 border-t p-3">
+            <div className="flex flex-wrap gap-2">
+              <ReorderButton plate={plate} />
+              <ReasonButton
+                label="Flip board"
+                reason={flip.reason}
+                variant="outline"
+                size="xs"
+                onClick={flip.flip}
+              >
+                <FlipHorizontal2 data-icon="inline-start" />
+                Flip board
+              </ReasonButton>
+            </div>
+            {flip.reason && (
+              <p className="text-xs text-muted-foreground">{flip.reason}</p>
+            )}
           </div>
         </aside>
       </ResizablePanel>
       <ResizableHandle withHandle aria-label="Resize step list" />
       <ResizablePanel id="viewer" minSize={320}>
-        <PrepareViewer highlight={highlight} onSelectPlate={selectPlate} />
+        <PrepareViewer
+          highlight={highlight}
+          frame={frame}
+          onSelectPlate={selectPlate}
+        />
       </ResizablePanel>
       <ResizableHandle withHandle aria-label="Resize step panel" />
       <ResizablePanel

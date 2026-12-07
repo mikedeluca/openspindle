@@ -5,6 +5,7 @@ import type {
   ArrangePick,
   ArrangeView,
   PickablePart,
+  ViewerFrame,
   ViewerGhost,
 } from "@/components/workspace/bed-viewer"
 import { problemMarkerId } from "@/components/workspace/bed-viewer-layout"
@@ -183,11 +184,20 @@ function useHiddenLines(): Readonly<Record<string, LineRange[]>> {
   )
 }
 
+/** A ghost with every line it draws selected. */
+const wholeGhostSelected = (ghost: ViewerGhost): ViewerGhost => ({
+  ...ghost,
+  selected: ghost.lines ?? [{ start: 1, end: ghost.program.lineCount }],
+})
+
 /**
  * What each plate leaves out of its program, drawn faint, but for hidden operations; on the
- * selected plate, with the suppressed paths selected in the plate tree.
+ * selected plate, with the suppressed paths selected in the plate tree, or every suppressed path
+ * of the operations highlighted in its place.
  */
-function useGhosts(): Readonly<Record<string, readonly ViewerGhost[]>> {
+function useGhosts(
+  highlight: readonly string[] | undefined
+): Readonly<Record<string, readonly ViewerGhost[]>> {
   const hidden = useHiddenOperations()
   const plates = useWorkspace((state) => state.plates)
   const tools = useWorkspace((state) => state.tools)
@@ -204,6 +214,15 @@ function useGhosts(): Readonly<Record<string, readonly ViewerGhost[]>> {
         const shown = plateGhosts(plate, tools).filter(
           (ghost) => !hidden.has(ghost.operationId)
         )
+        if (plate.id === selectedPlate?.id && highlight) {
+          const ids = new Set(highlight)
+          return [
+            plate.id,
+            shown.map((ghost) =>
+              ids.has(ghost.operationId) ? wholeGhostSelected(ghost) : ghost
+            ),
+          ]
+        }
         if (plate.id !== selectedPlate?.id || !selected?.size)
           return [plate.id, shown]
         return [
@@ -215,7 +234,7 @@ function useGhosts(): Readonly<Record<string, readonly ViewerGhost[]>> {
         ]
       })
     )
-  }, [hidden, plates, tools, selectedPlate, compiled, selection])
+  }, [hidden, plates, tools, selectedPlate, compiled, selection, highlight])
 }
 
 /** The hidden fixtures (their ids), by plate: what the Prepare view leaves out. */
@@ -336,14 +355,18 @@ function usePickTargets(
 export function PrepareViewer({
   preview,
   highlight,
+  frame,
   onSelectPlate,
 }: {
   preview?: React.ComponentProps<typeof BedViewer>["preview"]
   /**
-   * The operations whose program lines are highlighted, such as a PCB step's, in place of the
-   * Prepare selection's.
+   * The operations whose paths are highlighted, suppressed ones too, such as a PCB step's, in
+   * place of the Prepare selection's; while there are any, the rest of the plate's paths are
+   * drawn faint.
    */
   highlight?: readonly string[]
+  /** What the view looks at once for its key, such as a PCB step's paths. */
+  frame?: ViewerFrame | null
   /** What picking a plate does; selects it in Prepare without. */
   onSelectPlate?: (plateId: string) => void
 } = {}) {
@@ -357,7 +380,7 @@ export function PrepareViewer({
   const highlighted = useHighlightedLines(shown?.diagnostic ?? null, highlight)
   const hidden = useHiddenLines()
   const hiddenFixtures = useHiddenFixtureIds()
-  const ghosts = useGhosts()
+  const ghosts = useGhosts(highlight)
   const marked = useWorkspaceProblems()
   const results = useDesignRuleResults()
   const showProblem = useShowProblem()
@@ -443,6 +466,8 @@ export function PrepareViewer({
         selectedPlateId={plate?.id ?? null}
         onSelectPlate={onSelectPlate ?? selection.selectPlate}
         selectedLineRanges={highlighted}
+        dimUnselected={(highlight?.length ?? 0) > 0}
+        frame={frame}
         hiddenLineRanges={hidden}
         hiddenFixtures={hiddenFixtures}
         ghosts={ghosts}

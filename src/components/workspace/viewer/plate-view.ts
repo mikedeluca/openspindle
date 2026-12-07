@@ -179,6 +179,7 @@ const PRESENTATION_EQUALITY: FieldEquality<PlatePresentation> = {
     a === b || (!!a && !!b && a.every((value, index) => value === b[index])),
   hiddenFixtures: sameIds,
   ghosts: sameGhosts,
+  dimmed: Object.is,
   liveTool: (a, b) =>
     a === b ||
     (!!a &&
