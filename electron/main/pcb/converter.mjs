@@ -15,8 +15,9 @@ import {
   isDrillFile,
   parameters,
   LIMITS,
+  MASK_COVERED_NOTE,
 } from "../../../src/domain/pcb/manifest.mjs"
-import { maskProgram } from "./mask-paths.mjs"
+import { MASK_TRACE, maskProgram } from "./mask-paths.mjs"
 import { LASER_TRACE, laserProgram } from "./laser-paths.mjs"
 import { runProcess } from "./runtime.mjs"
 
@@ -225,7 +226,8 @@ export function buildArguments(
       millVertfeed: "mill-vertfeed",
       millSpeed: "mill-speed",
     })
-  // One pass round each opening: `maskProgram` lays out the passes inside it.
+  // One hairline pass round the inside of each opening: `maskProgram` lays out the passes
+  // inside it.
   // A laser's layer: one hairline pass round the inside of each shape, which `laserProgram`
   // reads back. Its depth, feeds and speed are placeholders: the laser's program replaces them.
   if (mask && files.some((file) => isLaser(file.role)))
@@ -239,10 +241,15 @@ export function buildArguments(
       "--mill-speed=1000"
     )
   else if (mask) {
-    args.push("--invert-gerbers", "--isolation-width=0")
+    // A hairline round the inside of each opening, which `maskProgram` shrinks by the pad
+    // inset and the tool's radius.
+    args.push(
+      "--invert-gerbers",
+      "--isolation-width=0",
+      `--mill-diameters=${MASK_TRACE}`
+    )
     Object.assign(fields, {
       maskDepth: "zwork",
-      maskDiameter: "mill-diameters",
       maskFeed: "mill-feed",
       maskVertfeed: "mill-vertfeed",
       maskSpeed: "mill-speed",
@@ -362,10 +369,34 @@ function plungedWider(program, diameter) {
 }
 
 /**
+ * What a mask program leaves covered: how many openings are narrower than the tool after the
+ * pad inset, and where; null when it clears them all.
+ */
+function coveredOpenings(skipped, parameters) {
+  if (!skipped.length) return null
+  const listed = skipped
+    .slice(0, 8)
+    .map(({ x, y }) => `X${x} Y${y}`)
+    .join(", ")
+  const more = skipped.length > 8 ? ` and ${skipped.length - 8} more` : ""
+  const count =
+    skipped.length === 1
+      ? "1 mask opening is"
+      : `${skipped.length} mask openings are`
+  return `${count} narrower than the ${millimetres(parameters.maskDiameter)} tool after the ${millimetres(parameters.maskInset)} pad inset and stay covered: at ${listed}${more}.`
+}
+
+/**
  * `laidOut`: Spinnvill laid out the cuts in pcb2gcode's program (`maskProgram`); "laser": it
  * wrote the laser's moves from pcb2gcode's shapes (`laserProgram`).
  */
-export function augmentProgram(source, label, request, laidOut = false) {
+export function augmentProgram(
+  source,
+  label,
+  request,
+  laidOut = false,
+  notes = []
+) {
   const sources = request.files.map(
     (file) =>
       `; Input: ${comment(file.name)} | SHA256 ${createHash("sha256").update(file.content).digest("hex")}`
@@ -375,6 +406,7 @@ export function augmentProgram(source, label, request, laidOut = false) {
     `; Toolpath: ${comment(label)}`,
     ...sources,
     augmentNote(laidOut),
+    ...notes,
     "",
     source,
   ].join("\n")
@@ -518,9 +550,22 @@ export async function generate(
           throw new Error(`pcb2gcode produced an empty ${name}.`)
         let laidOut = false
         let content = produced
+        const notes = []
         if (isMask(role)) {
           laidOut = true
-          content = maskProgram(produced, parameters)
+          const cleared = maskProgram(produced, parameters)
+          if (!cleared.program)
+            throw new InputError(
+              `No mask opening is wider than the ${millimetres(parameters.maskDiameter)} tool after the ${millimetres(parameters.maskInset)} pad inset: choose a narrower tool or a smaller pad inset.`
+            )
+          content = cleared.program
+          const covered = coveredOpenings(cleared.skipped, parameters)
+          if (covered) {
+            notes.push(
+              `; ${MASK_COVERED_NOTE} ${cleared.skipped.length}. ${covered}`
+            )
+            jobWarnings.push(heading + covered)
+          }
         } else if (isLaser(role)) {
           laidOut = "laser"
           content = laserProgram(produced, parameters, role)
@@ -535,7 +580,7 @@ export async function generate(
           let label = names[role]
           if (role === "drill" && drills.length > 1)
             label += `: ${drills[drillIndex].name}`
-          const source = augmentProgram(content, label, request, laidOut)
+          const source = augmentProgram(content, label, request, laidOut, notes)
           if (bytes(source) > LIMITS.outputFile)
             throw new Error("Annotated output exceeded its size limit.")
           returnedTotal += bytes(source)

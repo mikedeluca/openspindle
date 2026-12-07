@@ -44,8 +44,10 @@ const parameterGroups = {
   millFeed: "isolation",
   millVertfeed: "isolation",
   millSpeed: "isolation",
+  maskMount: "mask",
   maskDepth: "mask",
   maskDiameter: "mask",
+  maskInset: "mask",
   maskFeed: "mask",
   maskVertfeed: "mask",
   maskSpeed: "mask",
@@ -258,6 +260,20 @@ export const parameters = [
   number("millFeed", "Feed rate", 120, 1, 10000, 1, "mm/min"),
   number("millVertfeed", "Plunge feed", 60, 1, 10000, 1, "mm/min"),
   number("millSpeed", "Spindle speed", 12000, 1, 100000, 1, "rpm"),
+  {
+    // A rigid tool cuts as deep as its depth says, so the board's height map matters; a
+    // spring-loaded (floating) engraver rides the surface, its depth only a slight preload,
+    // and cuts its tip's width.
+    id: "maskMount",
+    label: "Tool mount",
+    type: "select",
+    default: "rigid",
+    options: [
+      { value: "rigid", label: "Rigid" },
+      { value: "spring", label: "Spring-loaded" },
+    ],
+  },
+  // Just through the cured mask (about 0.02–0.03 mm) and into the copper (about 0.035 mm).
   number("maskDepth", "Depth", -0.02, -2, -0.001, 0.001, "mm"),
   number(
     "maskDiameter",
@@ -268,8 +284,11 @@ export const parameters = [
     0.000001,
     "mm"
   ),
-  number("maskFeed", "Feed rate", 120, 1, 10000, 1, "mm/min"),
-  number("maskVertfeed", "Plunge feed", 60, 1, 10000, 1, "mm/min"),
+  // How far inside each opening's edge the cleared area stops, so the mask keeps covering the
+  // copper's edge; an opening narrower than the tool after it is left covered.
+  number("maskInset", "Pad inset", 0.05, 0, 1, 0.005, "mm"),
+  number("maskFeed", "Feed rate", 300, 1, 10000, 1, "mm/min"),
+  number("maskVertfeed", "Plunge feed", 100, 1, 10000, 1, "mm/min"),
   number("maskSpeed", "Spindle speed", 12000, 1, 100000, 1, "rpm"),
   number("maskStepover", "Stepover", 50, 1, 50, 1, "%"),
   // How many times each opening is cleared: every ring goes round that many times.
@@ -341,6 +360,12 @@ export const parameters = [
     ? { method: parameterMethods[parameter.id] }
     : {}),
 }))
+
+/**
+ * The comment a milled mask program carries when openings are narrower than its tool after the
+ * pad inset and stay covered: after it, their count, a full stop and where they are.
+ */
+export const MASK_COVERED_NOTE = "Mask openings left covered:"
 
 export const LIMITS = Object.freeze({
   inputFile: 8 * 1024 * 1024,

@@ -15,19 +15,19 @@ Spinnvill is a desktop app for preparing, checking and running jobs on a Makera 
 
 Spinnvill keeps OpenSpindle's Makera Z1 controller, plate-based workspace, NC import, Fusion 360 integration, PCB workflows and firmware-aware preview, and extends them into a more complete workshop environment. The following comparison describes the features on Spinnvill's `main` branch, not necessarily every downloadable release. It is relative to [upstream OpenSpindle](https://github.com/openspindle/openspindle); see the [live source comparison](https://github.com/passeride/openspindle/compare/openspindle:main...passeride:main) for the exact code differences.
 
-| Area | What's added or extended in Spinnvill |
-| --- | --- |
-| Built-in CAM | Dedicated Facing wizard, cutting-data calculator, reusable machining processes and parametric engraving |
-| FreeCAD | Job/operation handoff with stock, finished model, material and shared cutter library |
-| Patterns & textures | Mathematical XYZ formulas, ten presets, multiple layers, masks, cutout, JSON recipes and G-code |
-| Simulation & 3D | Stock-removal playback, V-bit geometry, selectable height-field/volumetric engines, reference models and layer controls |
-| Machine connectivity | Experimental USB serial alongside TCP/Wi-Fi, more resilient session handling |
-| Machine protection | Tool-setter visualization, clearance and spindle-start checks, bounded probing safeguards |
-| Operator controls | SpaceMouse, gamepad Step jogging, live feed/spindle overrides and spindle fan control |
-| Probing & metrology | Optional guided setup, inspection, repeatability, probe-tip and Anchor 1 calibration |
-| Job history | Persistent archives of actual runs, original/prepared NC, frozen setup and optional camera images |
-| Always-on host | Authenticated browser monitor, remote FreeCAD inbox, shared library and dual-camera timelapses |
-| Desktop & workflow | Linux AppImage builds, fork CI packages, Save/Save As, persistent navigation preferences and Spinnvill branding |
+| Area                 | What's added or extended in Spinnvill                                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Built-in CAM         | Dedicated Facing wizard, cutting-data calculator, reusable machining processes and parametric engraving                 |
+| FreeCAD              | Job/operation handoff with stock, finished model, material and shared cutter library                                    |
+| Patterns & textures  | Mathematical XYZ formulas, ten presets, multiple layers, masks, cutout, JSON recipes and G-code                         |
+| Simulation & 3D      | Stock-removal playback, V-bit geometry, selectable height-field/volumetric engines, reference models and layer controls |
+| Machine connectivity | Experimental USB serial alongside TCP/Wi-Fi, more resilient session handling                                            |
+| Machine protection   | Tool-setter visualization, clearance and spindle-start checks, bounded probing safeguards                               |
+| Operator controls    | SpaceMouse, gamepad Step jogging, live feed/spindle overrides and spindle fan control                                   |
+| Probing & metrology  | Optional guided setup, inspection, repeatability, probe-tip and Anchor 1 calibration                                    |
+| Job history          | Persistent archives of actual runs, original/prepared NC, frozen setup and optional camera images                       |
+| Always-on host       | Authenticated browser monitor, remote FreeCAD inbox, shared library and dual-camera timelapses                          |
+| Desktop & workflow   | Linux AppImage builds, fork CI packages, Save/Save As, persistent navigation preferences and Spinnvill branding         |
 
 ### Built-in CAM and guided setup
 
@@ -148,7 +148,7 @@ See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses
 - A firmware configuration editor with verified saves, a saved vacuum-power default, and work-light brightness for each appearance with an inactivity timer; the machine's own light timer, which darkens a dimmed light as a job starts, turned off from the Device page
 - A tool library with Fusion 360 import and Makera, Genmitsu, SpeTool, Dreanique and FoxAlien catalogs
 - STEP-NC project files with Save/Save As, a centered filename and unsaved-change marker, and NC export with the plate's setup
-- Built-in PCB preparation from KiCad Gerber and Excellon files, using your local pcb2gcode installation
+- Built-in PCB preparation from KiCad Gerber and Excellon files, using your local pcb2gcode installation; solder mask is cleared off the pads by milling (a flat end mill, V-bit or spring-loaded engraver, inside a pad inset) or by the laser
 - Parametric watch dial **Patterns / Textures**: edit mathematical XYZ formulas, explore guilloché presets with sliders, preview and export G-code, or add a reusable Pattern operation from Prepare
 - Error reports and logs under your control; no account or cloud service
 - An app for Windows, and a signed and notarized app for Apple silicon and Intel Macs, that update themselves
