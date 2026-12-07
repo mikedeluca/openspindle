@@ -10,6 +10,7 @@ import {
 import type { Diagnostic, QuickFix, Severity } from "@/domain/diagnostics"
 import type { Operation } from "@/domain/operations/operation"
 import { operationPhase } from "@/domain/operations/kinds"
+import { operationLabel } from "@/domain/operations/operation-label"
 import type { Plate } from "@/domain/plate/plate"
 import { PLATE_CHAIN } from "@/domain/plate/run-rules"
 import { plural } from "@/domain/primitives"
@@ -72,6 +73,8 @@ export type RunContext = {
   readonly plate: Plate | null
   /** The operations the plate machines that Run leaves out, in the plate's order. */
   readonly skipped: readonly Operation[]
+  /** The plate's suppressed operations, which it never machines, in its order. */
+  readonly suppressed: readonly Operation[]
   readonly compiled: CompiledPlate | null
   /** `plateDiagnostics` of the plate: everything that blocks or qualifies Run. */
   readonly diagnostics: readonly Diagnostic[]
@@ -217,7 +220,7 @@ export const plateCompiles: RunCheckRow = {
 }
 
 const names = (operations: readonly Operation[]) =>
-  operations.map(({ name }) => name).join(", ")
+  operations.map(operationLabel).join(", ")
 
 /**
  * Which operations Run includes: all the plate machines, or a choice that leaves some out. A
@@ -227,15 +230,25 @@ const names = (operations: readonly Operation[]) =>
 export const operationsChosen: RunCheckRow = {
   id: "selection",
   label: "Operations in this Run",
-  show: ({ plate, skipped }) => {
+  show: ({ plate, skipped, suppressed }) => {
     if (!plate) return pending("Waits for a plate.")
-    if (!skipped.length) return pass()
-    const total = plate.operations.length + skipped.length
+    const runs = plate.operations.length
+    const total = runs + skipped.length + suppressed.length
+    const off = suppressed.length
+      ? `Suppressed, so never run: ${names(suppressed)}.`
+      : null
+    if (!skipped.length)
+      return pass(
+        [`Runs ${runs} of ${total} operations.`, off]
+          .filter((sentence) => sentence !== null)
+          .join(" ")
+      )
     const setup = skipped.filter(
       (operation) => operationPhase(operation) === "setup"
     )
     const reason = [
-      `Runs ${plate.operations.length} of ${total} operations; leaves out ${names(skipped)}.`,
+      `Runs ${runs} of ${total} operations; leaves out ${names(skipped)}.`,
+      off,
       setup.length
         ? `Skips setup (${names(setup)}): work Z and any height map stay as the machine has them from earlier.`
         : null,

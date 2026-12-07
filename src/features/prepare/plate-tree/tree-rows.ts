@@ -1,4 +1,5 @@
 import { isProgramFileName } from "@/app/workspace/import-files"
+import { operationLabel } from "@/domain/operations/operation-label"
 import { compilePlate } from "@/domain/compile/compile"
 import type { CompiledPlate, CompiledSection } from "@/domain/compile/compile"
 import { diagnosticOperation } from "@/domain/diagnostics"
@@ -255,8 +256,9 @@ export function buildTreeRows(
     const operationsSearch = `${plateSearch} Operations`
     const operations = plate.operations.map((operation, position): TreeRow => {
       const phase = operationPhase(operation)
-      const operationLabel = treeLabel(operation.name)
-      const search = `${operationsSearch} ${operationLabel} ${PHASE_LABELS[phase]}`
+      // What it does first; its full name (with the file's) is still found and in its tooltip.
+      const shown = treeLabel(operationLabel(operation))
+      const search = `${operationsSearch} ${shown} ${operation.name} ${PHASE_LABELS[phase]}`
       return {
         kind: "operation",
         id: `operation:${operation.id}`,
@@ -266,7 +268,7 @@ export function buildTreeRows(
         count: plate.operations.length,
         phase,
         errors: errorsOf(diagnostics, operation.id),
-        label: operationLabel,
+        label: shown,
         search,
         subRows: [
           ...operationChildren(

@@ -16,6 +16,8 @@ import { plural } from "../primitives"
 import type { Tool } from "../tools/tool"
 import { isEndWord, readNcUnit } from "./nc-unit"
 import type { NcLine } from "./nc-unit"
+import { keepOutOf, pinZones, tableRadius } from "./dowel-keep-out"
+import type { KeepOutCrossing } from "./dowel-keep-out"
 import { buildProgramSections } from "./sections"
 import type { ProgramSection } from "./sections"
 
@@ -53,6 +55,8 @@ export type CompiledPlate = {
   readonly sections: readonly CompiledSection[]
   readonly pausePoints: readonly PausePoint[]
   readonly diagnostics: readonly Diagnostic[]
+  /** Moves into the zones of pins standing for operations (`keepOutOf`); none where absent. */
+  readonly keepOut?: readonly KeepOutCrossing[]
 }
 
 type Resolved = { readonly operation: Operation; readonly nc: ResolvedNc }
@@ -68,8 +72,15 @@ const numberedBindings = (operation: Operation): [number, number][] =>
       : []
   )
 
-/** T words rewritten through the operation's bindings; end words and `%` removed. */
-function rewrite(line: NcLine, toolMap: ReadonlyMap<number, number>): string {
+/**
+ * T words rewritten through the operation's bindings, and Z to `lift` where a travel height is
+ * raised over a standing pin (`keepOutOf`); end words and `%` removed.
+ */
+function rewrite(
+  line: NcLine,
+  toolMap: ReadonlyMap<number, number>,
+  lift?: number
+): string {
   const edits: Array<{ start: number; end: number; replacement: string }> = []
   if (line.delimiter !== null)
     edits.push({
@@ -84,6 +95,12 @@ function rewrite(line: NcLine, toolMap: ReadonlyMap<number, number>): string {
   for (const word of line.words) {
     if (isEndWord(word) || (endOnly && word.letter === "N"))
       edits.push({ start: word.start, end: word.end, replacement: "" })
+    else if (word.letter === "Z" && lift !== undefined)
+      edits.push({
+        start: word.start,
+        end: word.end,
+        replacement: `Z${lift.toFixed(4)}`,
+      })
     else if (word.letter === "T") {
       const target = toolMap.get(word.value)
       if (target !== undefined && target !== word.value)
@@ -119,9 +136,14 @@ function compose(
   resolved: readonly Resolved[],
   diagnostics: Diagnostic[],
   preamble: readonly string[],
-  kit: FixtureKit
+  kit: FixtureKit,
+  plate: Plate,
+  tools: readonly Tool[]
 ) {
   const output: string[] = [...preamble]
+  const zones = pinZones(plate, kit)
+  const radiusOf = tableRadius(plate, tools)
+  const keepOut: KeepOutCrossing[] = []
   const spans: OperationSpan[] = []
   const stopLines = new Map<number, string>()
   const reviewLines = new Map<number, string>()
@@ -159,7 +181,20 @@ function compose(
     }
     const bodyStartLine = output.length + 1
     const toolMap = new Map(numberedBindings(operation))
-    for (const line of unit.value.lines) output.push(rewrite(line, toolMap))
+    // Travel over the pins standing for it goes over them; what cannot is reported.
+    const kept = keepOutOf(
+      operation,
+      unit.value.lines,
+      zones.get(operation.id) ?? [],
+      {
+        laser: nc.policy.laser === true,
+        radiusOf: (tool) =>
+          radiusOf(tool === null ? null : (toolMap.get(tool) ?? tool)),
+      }
+    )
+    keepOut.push(...kept.crossings)
+    for (const [index, line] of unit.value.lines.entries())
+      output.push(rewrite(line, toolMap, kept.raises.get(index)))
     for (const review of nc.reviewLines)
       reviewLines.set(bodyStartLine + review - 1, operation.id)
     spans.push({
@@ -171,7 +206,7 @@ function compose(
   }
   // The program ends as every operation starts, so no job ends with the tool in the cut.
   if (resolved.length) output.push(...boundary(kit), "M2")
-  return { text: output.join("\n"), spans, stopLines, reviewLines }
+  return { text: output.join("\n"), spans, stopLines, reviewLines, keepOut }
 }
 
 type Parsed = {
@@ -295,6 +330,7 @@ function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
   let spans: OperationSpan[]
   let stopLines = new Map<number, string>()
   let reviewLines = new Map<number, string>()
+  let keepOut: readonly KeepOutCrossing[] = []
   if (!resolved.length) {
     mode = "empty"
     text = ""
@@ -322,8 +358,9 @@ function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
       lone.nc.reviewLines.map((line) => [line, lone.operation.id])
     )
   } else {
-    const composed = compose(resolved, diagnostics, preamble, kit)
+    const composed = compose(resolved, diagnostics, preamble, kit, plate, tools)
     text = composed.text
+    keepOut = composed.keepOut
     spans = composed.spans
     stopLines = composed.stopLines
     reviewLines = composed.reviewLines
@@ -335,6 +372,7 @@ function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
     )
     text = ""
     spans = []
+    keepOut = []
     mode = "empty"
   }
   const { program, sections } = parsed(plate, text, spans, kit)
@@ -354,7 +392,7 @@ function compileUncached(plate: Plate, tools: readonly Tool[]): CompiledPlate {
       reason: "stop-before",
     })),
   ].sort((a, b) => a.line - b.line)
-  return { mode, program, spans, sections, pausePoints, diagnostics }
+  return { mode, program, spans, sections, pausePoints, diagnostics, keepOut }
 }
 
 /** The library tools a plate's table entries hold, in order; undefined where `tools` has none. */

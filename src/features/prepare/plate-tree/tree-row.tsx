@@ -52,13 +52,16 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { runFromOperation, runOnlyOperation } from "@/app/job/run-selection"
 import type { StepId } from "@/app/workspace/history"
 import { isProgramFileName } from "@/app/workspace/import-files"
 import type { WorkspaceStore } from "@/app/workspace/store"
 import type { SectionKind } from "@/domain/compile/sections"
 import { isBedKind, isLocked } from "@/domain/fixtures/definitions"
 import type { Operation } from "@/domain/operations/operation"
+import {
+  METHOD_LABELS,
+  operationMethod,
+} from "@/domain/operations/operation-label"
 import { isSuppressed } from "@/domain/plate/active"
 import { plateLabel } from "@/domain/plate/plate"
 import type { Plate } from "@/domain/plate/plate"
@@ -68,6 +71,7 @@ import type { WorkspaceCommand } from "@/domain/workspace/workspace"
 import { useFusionUpdate } from "@/features/fusion360/use-fusion-update"
 import { useOperationIcon } from "@/features/prepare/operation-icon"
 import { openDialog } from "@/features/shell/dialogs"
+import { RunOperationMenu, useRunOperation } from "../run-operation"
 import { lockToggleCopy, toggleLock } from "../arrange/use-arrange-events"
 import { FIXTURE_ICONS } from "../fixtures/fixture-icon"
 import { selectSections } from "../selection"
@@ -218,6 +222,17 @@ function IconAction({
     >
       {children}
     </Button>
+  )
+}
+
+/** How an operation works the stock, as a small badge after its name; none for an NC program. */
+function MethodBadge({ operation }: { operation: Operation }) {
+  const method = operationMethod(operation)
+  if (!method) return null
+  return (
+    <Badge variant="secondary" className="ml-auto shrink-0">
+      {METHOD_LABELS[method]}
+    </Badge>
   )
 }
 
@@ -712,7 +727,6 @@ function OperationMenu({
   plate,
   operation,
   onSuppress,
-  onRun,
   onDuplicate,
   onMove,
   onRemove,
@@ -720,8 +734,6 @@ function OperationMenu({
   plate: Plate
   operation: Operation
   onSuppress: (value: boolean) => void
-  /** Chooses the operations of the plate's next Run and shows it on the Job tab. */
-  onRun: (choose: typeof runOnlyOperation) => void
   onDuplicate: () => void
   onMove: (plateId: string) => void
   onRemove: () => void
@@ -729,23 +741,14 @@ function OperationMenu({
   const plates = useWorkspace((state) => state.plates)
   const plateId = plate.id
   const suppressed = isSuppressed(operation)
+  const run = useRunOperation(plate, operation)
   return (
     <>
       <ContextMenuItem onClick={() => onSuppress(!suppressed)}>
         {suppressed ? "Unsuppress" : "Suppress"}
       </ContextMenuItem>
-      <ContextMenuItem
-        disabled={suppressed}
-        onClick={() => onRun(runOnlyOperation)}
-      >
-        Run only this
-      </ContextMenuItem>
-      <ContextMenuItem
-        disabled={suppressed}
-        onClick={() => onRun(runFromOperation)}
-      >
-        Run from here
-      </ContextMenuItem>
+      <ContextMenuItem onClick={run.runOnly}>{run.onlyLabel}</ContextMenuItem>
+      <ContextMenuItem onClick={run.runFrom}>{run.fromLabel}</ContextMenuItem>
       <ContextMenuSeparator />
       <UpdateItems plate={plate} operation={operation} />
       <ContextMenuItem
@@ -795,12 +798,6 @@ function OperationRow(
       operationId: operation.id,
       value,
     })
-  // The plate is not changed: Run, on the Job tab, leaves the other operations out.
-  const run = (choose: typeof runOnlyOperation) => {
-    choose(plate, operation.id)
-    workspace.dispatch({ type: "plate.select", plateId: plate.id })
-    void navigate({ to: "/job" })
-  }
   const move = (index: number) =>
     workspace.dispatch({
       type: "operation.move",
@@ -866,7 +863,11 @@ function OperationRow(
         </IconAction>
         <RowButton
           active={active}
-          title={suppressed ? `${operation.name} (suppressed)` : operation.name}
+          title={
+            suppressed
+              ? `${operation.name} (suppressed: Run leaves it out)`
+              : operation.name
+          }
           onClick={() => props.onSelectOperation(plate.id, operation.id)}
           onDoubleClick={() => {
             if (operation.source.kind === "facing")
@@ -885,8 +886,24 @@ function OperationRow(
           <span className={cn("truncate", suppressed && SUPPRESSED)}>
             {node.label}
           </span>
+          <MethodBadge operation={operation} />
+          {suppressed && (
+            <Badge
+              variant="outline"
+              className="shrink-0"
+              title="Suppressed: Run leaves it out"
+            >
+              Off
+            </Badge>
+          )}
         </RowButton>
         <ErrorCount count={node.errors} />
+        <RunOperationMenu
+          plate={plate}
+          operation={operation}
+          label={node.label}
+          compact
+        />
         <IconAction
           label={`Move ${node.label} up`}
           disabled={node.index === 0}
@@ -922,7 +939,6 @@ function OperationRow(
           plate={plate}
           operation={operation}
           onSuppress={suppress}
-          onRun={run}
           onDuplicate={duplicate}
           onMove={moveTo}
           onRemove={remove}

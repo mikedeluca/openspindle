@@ -100,7 +100,7 @@ const parameterMethods = {
 export const inputs = [
   {
     id: "front",
-    label: "Front",
+    label: "Front copper",
     accept: ".gbr,.ger,.gtl",
     detect: {
       suffixes: ["f_cu.gbr", "f.cu.gbr", "f_cu.ger", "f.cu.ger", ".gtl"],
@@ -109,7 +109,7 @@ export const inputs = [
   },
   {
     id: "back",
-    label: "Back",
+    label: "Back copper",
     accept: ".gbr,.ger,.gbl",
     detect: {
       suffixes: ["b_cu.gbr", "b.cu.gbr", "b_cu.ger", "b.cu.ger", ".gbl"],

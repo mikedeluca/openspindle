@@ -95,10 +95,22 @@ export type FacingKeepOut = {
  * solder mask or flipped for its back: what Dowel holes operations cut for them.
  */
 export type DowelPins = {
-  /** The pins' diameter, mm. */
+  /** The pins' diameter, mm: what new Dowel holes operations start with. */
   readonly pinDiameter: number
-  /** The hole a pin slides into snugly, mm: what new Dowel holes operations cut. */
-  readonly holeDiameter: number
+  /**
+   * How much wider than its pin a hole is cut, mm, for the pin to slide in snugly: a hole is the
+   * pin's diameter and this.
+   */
+  readonly holeClearance: number
+  /** How far a pin stands above the stock's top once it is in, mm. */
+  readonly pinHeight: number
+  /**
+   * How far from a standing pin the tool's edge keeps, mm, besides going over it: what new Dowel
+   * holes operations start with.
+   */
+  readonly keepOutMargin: number
+  /** How far above a pin's top a move over it stays, mm. */
+  readonly keepOutClearance: number
   /** The narrowest cutter that cuts a hole this deep without packing chips and snapping, mm. */
   readonly minCutterDiameter: number
   /** How much spoilboard a hole leaves under it, mm, so the cutter never reaches what is below. */

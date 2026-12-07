@@ -11,6 +11,7 @@ import { MASK_COVERED_NOTE } from "./manifest.mjs"
 import type { PCBOperationData } from "./operation-data"
 import { isSpringMounted, operationGroup } from "./operation-settings"
 import { plotOrigin } from "./plot-origin"
+import { PCB_PROCESS_RULES } from "./process"
 
 const mm = (value: number) => formatMillimetres(Number(value.toFixed(2)))
 
@@ -210,4 +211,5 @@ export const PCB_RULES: readonly StageRule<"operation">[] = [
   boardOnStock,
   maskHeightMap,
   maskOpeningsCovered,
+  ...PCB_PROCESS_RULES,
 ]

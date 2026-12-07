@@ -99,6 +99,30 @@ export function operationKind(data: PCBOperationData): string {
 export const operationKindLabel = (kind: string) =>
   kind === MILL_DRILL ? "Mill drill" : roleLabel(kind)
 
+/**
+ * Whether a drill file's holes are plated (PTH) or not (NPTH), as KiCad names the file or marks
+ * its content; null when neither says.
+ */
+function plating(file: PCBOperationData["file"]): "PTH" | "NPTH" | null {
+  if (/(^|[^a-z])npth([^a-z]|$)/i.test(file.name)) return "NPTH"
+  if (/(^|[^a-z])pth([^a-z]|$)/i.test(file.name)) return "PTH"
+  if (/TF\.FileFunction,NonPlated/i.test(file.content)) return "NPTH"
+  if (/TF\.FileFunction,Plated/i.test(file.content)) return "PTH"
+  return null
+}
+
+/**
+ * What a PCB operation does, as its name leads with it: its kind's label ("Back copper", "Back
+ * mask (laser)", "Outline"), and for a drill file "Holes" with their plating ("Holes (PTH)").
+ * The Drill and Mill drill kinds differ by how, which the operation's method says.
+ */
+export function operationTitle(data: PCBOperationData): string {
+  const role = operationRole(data.file)
+  if (role !== "drill") return roleLabel(role)
+  const plated = plating(data.file)
+  return plated ? `Holes (${plated})` : "Holes"
+}
+
 function machining(role: Role, method: DrillMethod): Machining | null {
   const group = operationGroup(role)
   return group === "drilling" && method === "mill" ? "milldrilling" : group

@@ -25,7 +25,20 @@ export const DOWEL_HOLE_LIMIT = 16
  */
 export const DowelHolesParamsSchema = z.object({
   points: z.array(DowelPointSchema).max(DOWEL_HOLE_LIMIT),
+  /**
+   * The diameter of the pins the holes take, mm; absent in operations saved before it was
+   * asked, whose pins are their holes less the machine's clearance (`dowelPinDiameter`).
+   */
+  pinDiameter: z.number().min(0.5).max(50).optional(),
+  /**
+   * The hole cut, mm: the pin's diameter and the machine's clearance when the pin's diameter is
+   * entered (`dowelHoleDiameter`), or as entered over it.
+   */
   holeDiameter: z.number().min(0.5).max(50),
+  /** How far the pins stand above the stock's top once in, mm; the machine's without. */
+  pinHeight: z.number().min(0).max(100).optional(),
+  /** How far from a standing pin the tool's edge keeps, mm; the machine's without. */
+  keepOutMargin: z.number().min(0).max(50).optional(),
   /** How far below the stock's bottom the holes go, into the spoilboard. */
   spoilboardDepth: z.number().min(0).max(50),
   peck: z.number().min(0.05).max(10),
@@ -55,15 +68,34 @@ const RESTING = 0.05
 const mm = (value: number) => formatMillimetres(Number(value.toFixed(3)))
 const n = (value: number) => value.toFixed(4)
 
-/** A new operation's parameters on a machine's pins; null for a machine without. */
+/** The hole a pin of `pinDiameter` slides into snugly on a machine's pins, mm. */
+export const dowelHoleDiameter = (pinDiameter: number, pins: DowelPins) =>
+  Number((pinDiameter + pins.holeClearance).toFixed(3))
+
+/**
+ * The pins an operation's holes take, mm: as entered, else its holes less the machine's
+ * clearance.
+ */
+export const dowelPinDiameter = (params: DowelHolesParams, pins: DowelPins) =>
+  params.pinDiameter ??
+  Number(Math.max(0.5, params.holeDiameter - pins.holeClearance).toFixed(3))
+
+/**
+ * A new operation's parameters on a machine's pins, for pins of `pinDiameter` (the machine's
+ * own without); null for a machine without pins.
+ */
 export function dowelHolesDefaults(
-  pins: DowelPins | null
+  pins: DowelPins | null,
+  pinDiameter: number = pins?.pinDiameter ?? 0
 ): DowelHolesParams | null {
   if (!pins) return null
   const { cutting } = pins
   return {
     points: [],
-    holeDiameter: pins.holeDiameter,
+    pinDiameter,
+    holeDiameter: dowelHoleDiameter(pinDiameter, pins),
+    pinHeight: pins.pinHeight,
+    keepOutMargin: pins.keepOutMargin,
     spoilboardDepth: cutting.spoilboardDepth,
     peck: cutting.peck,
     turnDepth: cutting.turnDepth,
@@ -279,6 +311,10 @@ export function dowelHolesIssue(
     return { message: "Set the plate's stock: the holes go through it." }
   if (!params.points.length) return { message: "Add the holes' positions." }
   const depth = height.top - height.bottom + params.spoilboardDepth
+  if (params.holeDiameter < pins.minCutterDiameter)
+    return {
+      message: `A ${mm(params.holeDiameter)} mm hole is narrower than the ${mm(pins.minCutterDiameter)} mm cutter it takes to cut this deep without snapping: use pins of at least ${mm(pins.minCutterDiameter)} mm.`,
+    }
   const cutter = cutterIssue(tool, params, pins, depth)
   if (cutter) return { message: cutter, tool: true }
   const radius = params.holeDiameter / 2

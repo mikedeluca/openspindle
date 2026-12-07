@@ -22,9 +22,11 @@ import type { OperationOf } from "@/domain/operations/kinds"
 import {
   DOWEL_HOLE_LIMIT,
   DowelHolesParamsSchema,
+  dowelPinDiameter,
   placedDowelPositions,
   stockWorkZ,
 } from "@/domain/operations/dowel-holes"
+import type { DowelPins } from "@/domain/fixtures/fixture-kit"
 import type {
   DowelHolesParams,
   DowelPoint,
@@ -60,7 +62,10 @@ function NumberRow({
   step,
 }: {
   form: Form
-  name: Exclude<keyof DowelHolesParams, "points" | "mirrorAxis">
+  name: Exclude<
+    keyof DowelHolesParams,
+    "points" | "mirrorAxis" | "pinDiameter" | "pinHeight" | "keepOutMargin"
+  >
   label: string
   description: string
   unit?: string
@@ -153,6 +158,17 @@ function stockMiddle(plate: Plate): DowelPoint {
 const where = ({ x, y }: DowelPoint) =>
   `X ${formatMillimetres(x)}, Y ${formatMillimetres(y)} from the work origin`
 
+/** An operation's parameters with its pins' settings, the machine's where it has none. */
+const withPinSettings = (
+  saved: DowelHolesParams,
+  pins: DowelPins
+): DowelHolesParams => ({
+  ...saved,
+  pinDiameter: dowelPinDiameter(saved, pins),
+  pinHeight: saved.pinHeight ?? pins.pinHeight,
+  keepOutMargin: saved.keepOutMargin ?? pins.keepOutMargin,
+})
+
 /**
  * A Dowel holes operation's settings: where its holes are (entered, suggested inside the plate's
  * PCB, or the pin positions saved for the plate's device that the stock covers), whether they are symmetric for
@@ -167,6 +183,12 @@ export function DowelHolesEditor({
 }) {
   const workspace = useWorkspaceStore()
   const { source } = operation
+  const pins = kitForPlate(plate).dowelPins
+  // Operations saved before the pins' settings were asked show the machine's.
+  const shown = useMemo(
+    () => (pins ? withPinSettings(source.params, pins) : source.params),
+    [source.params, pins]
+  )
   const update = (params: DowelHolesParams) => {
     const result = workspace.dispatch({
       type: "operation.source",
@@ -177,12 +199,12 @@ export function DowelHolesEditor({
     })
     if (!result.ok) toast.error(result.error)
   }
-  const draft = useProbingDraft(source.params, update)
+  const draft = useProbingDraft(shown, update)
   return (
     <DowelHolesForm
       key={draft.key}
       plate={plate}
-      value={source.params}
+      value={shown}
       onChange={draft.onChange}
     />
   )
@@ -336,21 +358,10 @@ function DowelHolesForm({
           )}
         </form.Field>
       </FieldSet>
+      {pins && <PinFields form={form} pins={pins} kitName={kit.name} />}
       <FieldSet>
         <FieldLegend>Cutting</FieldLegend>
         <FieldGroup className="gap-3">
-          <NumberRow
-            form={form}
-            name="holeDiameter"
-            label="Hole diameter"
-            description={
-              pins
-                ? `The ${kit.name}'s pins are ${formatMillimetres(pins.pinDiameter)} mm; a ${formatMillimetres(pins.holeDiameter)} mm hole slides onto them snugly.`
-                : "The hole's diameter."
-            }
-            unit="mm"
-            step={0.01}
-          />
           <NumberRow
             form={form}
             name="spoilboardDepth"
@@ -419,5 +430,121 @@ function DowelHolesForm({
         )}
       </FieldSet>
     </FieldGroup>
+  )
+}
+
+/** A pin setting that has a value once `withPinSettings` filled it in. */
+type PinSetting = "pinHeight" | "keepOutMargin"
+
+/** One of the pins' settings on its row. */
+function PinRow({
+  form,
+  name,
+  label,
+  description,
+}: {
+  form: Form
+  name: PinSetting
+  label: string
+  description: string
+}) {
+  const id = useId()
+  return probingField(
+    form,
+    name
+  )(({ value, errors, onChange, onBlur }) => (
+    <MeasurementField
+      id={id}
+      label={label}
+      description={description}
+      unit="mm"
+      step={0.5}
+      value={value ?? null}
+      errors={errors}
+      disabled={false}
+      onBlur={onBlur}
+      onValueChange={(next) => onChange(next ?? Number.NaN)}
+    />
+  ))
+}
+
+/**
+ * The pins the holes take: their diameter, which the hole follows with the machine's clearance
+ * (or as entered over it), how far they stand above the stock, and how far moves keep from them.
+ */
+function PinFields({
+  form,
+  pins,
+  kitName,
+}: {
+  form: Form
+  pins: DowelPins
+  kitName: string
+}) {
+  const id = useId()
+  return (
+    <FieldSet>
+      <FieldLegend>Pins</FieldLegend>
+      <FieldGroup className="gap-3">
+        <form.Subscribe selector={(state) => state.values}>
+          {(values) => {
+            const pin = values.pinDiameter ?? Number.NaN
+            const clearance = Number((values.holeDiameter - pin).toFixed(3))
+            return (
+              <Field>
+                <MeasurementField
+                  id={`${id}-pin`}
+                  label="Pin diameter"
+                  description={`The diameter of the pins you have, such as 3.175 mm for 1/8 in. The ${kitName}'s are ${formatMillimetres(pins.pinDiameter)} mm. The hole follows it, ${formatMillimetres(pins.holeClearance)} mm wider to slide on snugly.`}
+                  unit="mm"
+                  step={0.01}
+                  value={pin}
+                  errors={[]}
+                  disabled={false}
+                  onBlur={() => {}}
+                  onValueChange={(next) => {
+                    const value = next ?? Number.NaN
+                    const keep = Number.isFinite(clearance)
+                      ? clearance
+                      : pins.holeClearance
+                    form.setFieldValue("pinDiameter", value)
+                    if (Number.isFinite(value))
+                      form.setFieldValue(
+                        "holeDiameter",
+                        Number((value + keep).toFixed(3))
+                      )
+                  }}
+                />
+                <FieldDescription className="font-numeric">
+                  {Number.isFinite(clearance)
+                    ? `Holes ${formatMillimetres(values.holeDiameter)} mm: the pin and ${formatMillimetres(clearance)} mm clearance.`
+                    : `Holes ${formatMillimetres(values.holeDiameter)} mm.`}
+                </FieldDescription>
+              </Field>
+            )
+          }}
+        </form.Subscribe>
+        <NumberRow
+          form={form}
+          name="holeDiameter"
+          label="Hole diameter"
+          description={`Follows the pin diameter with ${formatMillimetres(pins.holeClearance)} mm clearance; enter another to cut the holes wider or narrower.`}
+          unit="mm"
+          step={0.01}
+        />
+        <PinRow
+          form={form}
+          name="pinHeight"
+          label="Pin height above stock"
+          description="How far the pins stand above the stock's top once they are in. Operations after this one keep clear of them up to this height."
+        />
+        <PinRow
+          form={form}
+          name="keepOutMargin"
+          label="Keep-out margin"
+          description="How far the tool's edge keeps from a standing pin. Travel through this zone below the pin's top is lifted over it; a cut there is an error."
+        />
+      </FieldGroup>
+    </FieldSet>
   )
 }

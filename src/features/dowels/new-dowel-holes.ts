@@ -15,13 +15,17 @@ export function useDowelHolesReason(): string | null {
 }
 
 /**
- * A new Dowel holes operation for a plate: its machine's pins and cutting values, on a tool
- * number of its own (so it never shares a PCB operation's cutter), symmetric about the plate's
- * PCB flip axis when it flips one. Holes are added in its settings.
+ * A new Dowel holes operation for a plate: for pins of `pinDiameter` (its machine's own without),
+ * with its machine's cutting values, on a tool number of its own (so it never shares a PCB
+ * operation's cutter), symmetric about the plate's PCB flip axis when it flips one. Holes are
+ * added in its settings.
  */
-export function newDowelHoles(plate: Plate): AddedOperation {
+export function newDowelHoles(
+  plate: Plate,
+  pinDiameter?: number
+): AddedOperation {
   const kit = kitForPlate(plate)
-  const defaults = dowelHolesDefaults(kit.dowelPins)
+  const defaults = dowelHolesDefaults(kit.dowelPins, pinDiameter)
   if (!defaults) throw new Error(`The ${kit.name} has no locating dowel pins.`)
   const tool = lowestFree(new Set(plate.tools.map((entry) => entry.number)))
   return {

@@ -22,6 +22,7 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { setOperationRun, useSkippedOperations } from "@/app/job/run-selection"
 import { isSuppressed } from "@/domain/plate/active"
+import { operationLabel } from "@/domain/operations/operation-label"
 import type { Plate } from "@/domain/plate/plate"
 import { AxisLabel, AxisValue } from "@/components/workspace/axis-label"
 import { numberText } from "@/features/device/device-format"
@@ -616,7 +617,7 @@ function OperationItem({
   if (stage.status === "skipped" && included)
     return (
       <StageItem
-        title={stage.operation.name}
+        title={operationLabel(stage.operation)}
         status={stage.status}
         description="Left out of this Run."
         included={included}
@@ -631,7 +632,7 @@ function OperationItem({
   )
   return (
     <StageItem
-      title={stage.operation.name}
+      title={operationLabel(stage.operation)}
       status={stage.status}
       description={description}
       included={included}
@@ -663,7 +664,7 @@ function RunningOperation({
       : null
   return (
     <StageCard
-      title={stage?.operation.name ?? "Running"}
+      title={stage ? operationLabel(stage.operation) : "Running"}
       description={
         results?.description ??
         "The machine runs the program; the timeline follows its line."

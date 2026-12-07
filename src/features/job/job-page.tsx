@@ -6,7 +6,11 @@ import {
   useSelectedPlate,
   useWorkspace,
 } from "@/app/workspace/workspace-context"
-import { runPlate, skippedOperations } from "@/domain/plate/active"
+import {
+  isSuppressed,
+  runPlate,
+  skippedOperations,
+} from "@/domain/plate/active"
 import type { Operation } from "@/domain/operations/operation"
 import type { Plate } from "@/domain/plate/plate"
 import { useSkippedOperations } from "@/app/job/run-selection"
@@ -103,7 +107,8 @@ function JobPanel({
     subject?.plate ?? null,
     subject?.compiled ?? null,
     check,
-    idle ? skipped : []
+    idle ? skipped : [],
+    idle && source ? source.operations.filter(isSuppressed) : []
   )
   const run: MachineAction = {
     reason:

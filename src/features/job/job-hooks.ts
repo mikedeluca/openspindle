@@ -60,7 +60,9 @@ export function useRunChecklist(
   compiled: CompiledPlate | null,
   check: ProgramCheck,
   // The operations the plate machines that Run leaves out.
-  skipped: readonly Operation[] = []
+  skipped: readonly Operation[] = [],
+  // The plate's suppressed operations, which it never machines.
+  suppressed: readonly Operation[] = []
 ): RunChecklist {
   const snapshot = useMachineSnapshot()
   const diagnostics = usePlateDiagnostics(plate)
@@ -88,6 +90,7 @@ export function useRunChecklist(
   return evaluateRunChecklist({
     plate,
     skipped,
+    suppressed,
     compiled,
     diagnostics,
     runFailures,

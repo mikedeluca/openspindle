@@ -14,9 +14,7 @@ import { FieldSet } from "@/components/ui/field"
 import { ImporterView } from "@/features/pcb/importer"
 import { AppDialog } from "@/features/shell/app-dialog"
 import { createOperation } from "@/domain/operations/operation"
-import { defaultLaserGrid } from "@/domain/laser/laser-grid"
-import { isLaser } from "@/domain/tools/tool"
-import { useWorkspace } from "@/app/workspace/workspace-context"
+import { useAddLaserGrid } from "@/features/laser/new-laser-grid"
 import { defaultPattern } from "@/features/patterns/presets"
 import {
   newDowelHoles,
@@ -43,8 +41,7 @@ export function AddOperationDialog({
   const addPattern = useAddOperation()
   const addDowelHoles = useAddOperation()
   const dowelHolesReason = useDowelHolesReason()
-  const addLaserGrid = useAddOperation({ stock: false })
-  const library = useWorkspace((state) => state.tools)
+  const addLaserGrid = useAddLaserGrid()
   const [chosen, choose] = useState<"pcb" | "probing" | null>(preset ?? null)
   if (chosen === "probing")
     return (
@@ -114,17 +111,7 @@ export function AddOperationDialog({
           title="Laser test grid"
           description="Burn squares at a range of laser powers and speeds to find what marks or clears the surface."
           onSelect={() => {
-            const laser = library.find(isLaser)
-            if (
-              addLaserGrid({
-                operation: createOperation("Laser test grid", {
-                  kind: "laser-grid",
-                  params: defaultLaserGrid(),
-                }),
-                preferredTools: new Map(laser ? [[null, laser.id]] : []),
-              })
-            )
-              onClose()
+            if (addLaserGrid()) onClose()
           }}
         />
         <SourceItem
