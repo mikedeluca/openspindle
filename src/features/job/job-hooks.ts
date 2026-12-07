@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { limitsFor, planFor } from "@/app/job/plan-store"
-import { nextRunPlate } from "@/app/job/run-selection"
+import { cancelResume, nextRun, resumeRequest } from "@/app/job/resume"
 import {
   programPositionOf,
   simulatedBedOf,
@@ -12,7 +12,6 @@ import {
   plateIndex,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { compilePlate } from "@/domain/compile/compile"
 import type { CompiledPlate } from "@/domain/compile/compile"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import { plateLabel } from "@/domain/plate/plate"
@@ -249,7 +248,13 @@ export function useRunJob() {
           assists: plate.setup.assists,
           ...(keptTool !== null && { keepTool: true }),
         },
-        { onError: report }
+        {
+          // A resume Run sent is done with: the job it runs is followed from here.
+          onSuccess: () => {
+            if (resumeRequest()?.plate.id === plate.id) cancelResume()
+          },
+          onError: report,
+        }
       )
     }
     // The simulator first takes what the plate positions on its bed, to probe against it.
@@ -288,14 +293,15 @@ export function useRunJob() {
         const found = workspace.state.plates.find(
           (entry) => entry.id === plate.id
         )
-        // The plate as Run machines it, which the signature is of.
-        const current = found && nextRunPlate(found)
+        // What Run sends for the plate (a resume, or the plate as Run machines it), which the
+        // signature is of.
+        const current = found && nextRun(found, workspace.state.tools)
         const t = fresh.telemetry
         if (
           !current ||
           zJobSignature(
-            current,
-            compilePlate(current, workspace.state.tools),
+            current.plate,
+            current.compiled,
             workspace.state.tools
           ) !== signature ||
           signature !== completion.signature ||
