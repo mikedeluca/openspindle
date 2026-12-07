@@ -164,15 +164,22 @@ export function boardSides(plate: Plate): "front" | "back" | "both" | null {
 }
 
 /**
- * The side a plate makes its board from: the back when every PCB operation it machines works the
- * back (a board whose copper is all on the back), else the front. The other side's layers are
- * made on a plate of their own, with the board flipped.
+ * The side a plate makes its board from: its copper's when the copper it machines is all on the
+ * back; without copper, the back when every PCB operation it machines works the back; else the
+ * front. The other side's layers are made on a plate of their own, with the board flipped.
  */
 export function plateSide(plate: Plate): "front" | "back" {
   const machined = plate.operations.filter(
     (operation) => operation.source.kind === "pcb" && !isSuppressed(operation)
   )
-  return machined.length && machined.every(worksBack) ? "back" : "front"
+  const copper = machined.filter((operation) => {
+    const data =
+      operation.source.kind === "pcb" ? readData(operation.source.data) : null
+    const role = data ? operationRole(data.file) : ""
+    return role === "front" || role === "back"
+  })
+  const sided = copper.length ? copper : machined
+  return sided.length && sided.every(worksBack) ? "back" : "front"
 }
 
 /** Whether a PCB operation works the other side of the board than its plate makes. */
