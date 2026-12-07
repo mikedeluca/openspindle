@@ -7,6 +7,7 @@ import type { Plate } from "../plate/plate"
 import { editOperation } from "../rules/diagnostics"
 import type { OperationRuleSubject, StageRule } from "../rules/stages"
 import { holeDiameters } from "./excellon"
+import { STURDY_CUTTER, holeTooWideForCutter } from "./import-defaults"
 import { parameters } from "./manifest.mjs"
 import { readData } from "./operation-data"
 import { drillMethod, operationGroup } from "./operation-settings"
@@ -312,14 +313,6 @@ const heightMapFirst: StageRule<"operation"> = {
   fixes: editOperation,
 }
 
-/** A hole this much wider than the end mill circling it, or wider, is too much for the mill. */
-const HOLE_TO_CUTTER = 3
-/** A hole wider than this, mm, is too much for a cutter under `SMALL_CUTTER` mm. */
-const WIDE_HOLE = 2.5
-const SMALL_CUTTER = 1
-/** The end mill to suggest for wide holes, mm. */
-const SUGGESTED_CUTTER = 2
-
 /** The default end mill diameter of Mill drill, mm. */
 const DEFAULT_MILLDRILL = (() => {
   const field = parameters.find(({ id }) => id === "milldrillDiameter")
@@ -338,12 +331,8 @@ export function millDrillCutter(operation: Operation): number | null {
   return cutter > 0 ? cutter : null
 }
 
-/**
- * Whether a hole is too wide for the end mill circling it: more than three times the mill, or
- * over 2.5 mm with a mill under 1 mm.
- */
-export const holeTooWideForCutter = (hole: number, cutter: number) =>
-  hole > HOLE_TO_CUTTER * cutter || (hole > WIDE_HOLE && cutter < SMALL_CUTTER)
+/** Whether a hole is too wide for the end mill circling it, as an import chooses mills by. */
+export { holeTooWideForCutter }
 
 /**
  * A Mill drill operation's widest hole and end mill, mm, where the hole is too wide for it
@@ -376,7 +365,7 @@ const milledHoleCutter: StageRule<"operation"> = {
       problem: wide
         ? `${operationLabel(first.operation)} mills holes up to ${mm(wide.hole)} mm with a ${mm(wide.cutter)} mm end mill, which snaps going round holes that wide.`
         : `${operationLabel(first.operation)} mills holes too wide for its end mill.`,
-      advice: `Mill these holes with a flat end mill of at least ${mm(SUGGESTED_CUTTER)} mm. Holes narrower than it take a drill, or a second Mill drill operation of the same file with a thinner mill.`,
+      advice: `Mill these holes with a flat end mill of at least ${mm(STURDY_CUTTER)} mm. Holes narrower than it take a drill, or a second Mill drill operation of the same file with a thinner mill.`,
       about: operationSubject(first.operation.id),
     }
   },
@@ -394,4 +383,15 @@ export const PCB_PROCESS_RULES: readonly StageRule<"operation">[] = [
 export const PCB_PROCESS_RULE_IDS: ReadonlySet<string> = new Set([
   ...PCB_PROCESS_RULES.map(({ id }) => id),
   "pcb/mask-height-map",
+])
+
+/**
+ * The checks of a plate's board as a whole, which the PCB tab's Board step shows and counts: where
+ * its files were plotted from, whether it lands on the stock, and its sides.
+ */
+export const PCB_BOARD_RULE_IDS: ReadonlySet<string> = new Set([
+  "pcb/plot-origin",
+  "pcb/outside-stock",
+  "pcb/same-side",
+  "pcb/other-side-layer",
 ])

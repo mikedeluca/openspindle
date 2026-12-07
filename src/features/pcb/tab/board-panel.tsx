@@ -12,7 +12,16 @@ import { useWorkspace } from "@/app/workspace/workspace-context"
 import { stockPlacementViolations } from "@/domain/design-rules/stock-placement-rules"
 import { keyDiagnostics } from "@/domain/diagnostics"
 import { operationLabel } from "@/domain/operations/operation-label"
-import { boardFit, boardSides, worksBack } from "@/domain/pcb/board-steps"
+import { useKeyedDiagnostics } from "@/app/workspace/use-plate-diagnostics"
+import {
+  boardFit,
+  boardSides,
+  plateSide,
+  worksBack,
+  worksOtherSide,
+} from "@/domain/pcb/board-steps"
+import { PCB_BOARD_RULE_IDS } from "@/domain/pcb/process"
+import { isSuppressed } from "@/domain/plate/active"
 import { pcbFlipAxis } from "@/domain/pcb/dowel-points"
 import type { Plate } from "@/domain/plate/plate"
 import { DiagnosticsList } from "@/features/prepare/inspector/diagnostics-list"
@@ -36,6 +45,13 @@ function usePlacementFindings(plate: Plate) {
   return useMemo(
     () => keyDiagnostics(stockPlacementViolations(plate, settings)),
     [plate, settings]
+  )
+}
+
+/** What the checks of the board as a whole find (`PCB_BOARD_RULE_IDS`): its sides and origin. */
+function useBoardFindings(plate: Plate | null) {
+  return useKeyedDiagnostics(plate).filter(({ diagnostic }) =>
+    PCB_BOARD_RULE_IDS.has(diagnostic.code)
   )
 }
 
@@ -85,6 +101,11 @@ export function BoardPanel({
   const sides = boardSides(plate)
   const axis = pcbFlipAxis(plate)
   const findings = usePlacementFindings(plate)
+  const boardFindings = useBoardFindings(plate)
+  const side = plateSide(plate)
+  const otherWaiting = files.some(
+    (operation) => isSuppressed(operation) && worksOtherSide(plate, operation)
+  )
   return (
     <FieldGroup className="gap-6">
       <FieldSet>
@@ -105,8 +126,16 @@ export function BoardPanel({
                 <span className="font-numeric">{axis}</span> mm
               </>
             )}
+            {otherWaiting && (
+              <>
+                {" "}
+                · this plate makes the {side}; the{" "}
+                {side === "back" ? "front" : "back"} waits for Flip board
+              </>
+            )}
           </FieldDescription>
         )}
+        <DiagnosticsList plate={plate} diagnostics={boardFindings} />
         {files.length > 0 && (
           <ItemGroup aria-label="PCB files" className="gap-1">
             {files.map((operation) => (
@@ -132,6 +161,19 @@ export function BoardPanel({
                       <Badge variant="outline">
                         {worksBack(operation) ? "Back" : "Front"}
                       </Badge>
+                      {isSuppressed(operation) && (
+                        <Badge
+                          variant="outline"
+                          className="text-muted-foreground"
+                          title={
+                            worksOtherSide(plate, operation)
+                              ? "Suppressed: made with the board flipped, on the plate Flip board adds"
+                              : "Suppressed: Run leaves it out"
+                          }
+                        >
+                          Off
+                        </Badge>
+                      )}
                     </ItemTitle>
                   </ItemContent>
                 </Item>
@@ -149,11 +191,16 @@ export function BoardPanel({
   )
 }
 
-/** How many problems the board has: what the stock placement rules find. */
+/**
+ * How many problems the board has: what the stock placement rules find, and the checks of the
+ * board as a whole.
+ */
 export function useBoardProblems(plate: Plate | null) {
   const settings = useWorkspace((state) => state.ruleSettings)
+  const board = useBoardFindings(plate).length
   return useMemo(
-    () => (plate ? stockPlacementViolations(plate, settings).length : 0),
-    [plate, settings]
+    () =>
+      (plate ? stockPlacementViolations(plate, settings).length : 0) + board,
+    [plate, settings, board]
   )
 }

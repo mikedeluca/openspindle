@@ -7,7 +7,7 @@ import { fail, ok } from "../primitives"
 import type { Result } from "../primitives"
 import { formatMillimetres } from "../geometry/millimetres"
 import { parameters } from "./manifest.mjs"
-import { operationRole } from "./operation-settings"
+import { isBackRole, operationRole } from "./operation-settings"
 
 /** How finely the board is searched, mm. */
 const STEP = 0.5
@@ -185,7 +185,7 @@ function mirroredPair(
 
 /**
  * The X the plate's PCB is flipped about for its back: the back-side flip axis of its first
- * operation that mirrors (Back, Back mask, or drilling or the outline from the back); null when
+ * operation that mirrors (a back layer, or drilling or the outline from the back); null when
  * none does.
  */
 export function pcbFlipAxis(plate: Plate): number | null {
@@ -196,8 +196,7 @@ export function pcbFlipAxis(plate: Plate): number | null {
     const values = { ...data.generatedValues, ...data.values }
     const role = operationRole(data.file)
     const flips =
-      role === "back" ||
-      role === "back-mask" ||
+      isBackRole(role) ||
       (role === "drill" && values.drillSide === "back") ||
       (role === "outline" && values.cutSide === "back")
     if (!flips) continue

@@ -151,7 +151,7 @@ See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses
 - A tool library with Fusion 360 import and Makera, Genmitsu, SpeTool, Dreanique and FoxAlien catalogs
 - STEP-NC project files with Save/Save As, a centered filename and unsaved-change marker, and NC export with the plate's setup
 - Built-in PCB preparation from KiCad Gerber and Excellon files, using your local pcb2gcode installation; solder mask is cleared off the pads by milling (a flat end mill, V-bit or spring-loaded engraver, inside a pad inset) or by the laser
-- A **PCB** tab that walks through making a board step by step (the blank and files, pins, height map, copper, mask by hand, clearing the mask, silkscreen, holes, outline): each step's settings beside the 3D view, Run this step, progress saved with the project and marked by completed jobs, and Flip board for the back
+- A **PCB** tab that walks through making a board step by step (the blank and files, pins, height map, copper, mask by hand, clearing the mask, silkscreen, holes, outline): each step's settings beside the 3D view, Run this step, progress saved with the project and marked by completed jobs, and Flip board for the board's other side
 - Parametric watch dial **Patterns / Textures**: edit mathematical XYZ formulas, explore guilloché presets with sliders, preview and export G-code, or add a reusable Pattern operation from Prepare
 - Error reports and logs under your control; no account or cloud service
 - An app for Windows, and a signed and notarized app for Apple silicon and Intel Macs, that update themselves
