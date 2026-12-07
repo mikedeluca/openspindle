@@ -20,7 +20,7 @@ import type { FixtureKit } from "../fixtures/fixture-kit"
 import { entersSetterClearance } from "../fixtures/makera-z1/setter-clearance"
 import { toolSetterClearance } from "../fixtures/makera-z1/design-rules"
 import { toolSetterPlacement } from "../fixtures/makera-z1/tool-setter-placement"
-import { setupViolations } from "./setup-rules"
+import { stockPlacementViolations } from "./stock-placement-rules"
 import { keptNcContext, kindOf } from "../operations/kinds"
 import type { Operation } from "../operations/operation"
 import { ownLine } from "../operations/toolpath-parts"
@@ -589,7 +589,7 @@ export function checkDesignRules(
   const setter = toolSetterViolation(plate, compiled, settings, library)
   // The setup's own problems, and the tool setter's, whatever the moves.
   const fixed = [
-    ...setupViolations(plate, settings),
+    ...stockPlacementViolations(plate, settings),
     ...(setter ? [setter] : []),
   ]
   const checked = new Set(

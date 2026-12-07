@@ -8,7 +8,7 @@ import { stockOverToolSetter } from "../fixtures/makera-z1/design-rules"
 import { toolSetterPlacement } from "../fixtures/makera-z1/tool-setter-placement"
 import type { Plate } from "../plate/plate"
 import type { StageRule } from "../rules/stages"
-import { stockOverhangsVacuumBed } from "./setup-rule-list"
+import { stockOverhangsVacuumBed } from "./stock-placement-rule-list"
 import type { DesignRuleViolation } from "./check"
 
 /** How far below or above a vacuum bed's top a stock lying on it may be, mm. */
@@ -131,7 +131,7 @@ function stockOverhang(
  * What the plate's setup breaks, rather than its moves: the stock over the tool setter, or
  * overhanging the vacuum bed it lies on.
  */
-export function setupViolations(
+export function stockPlacementViolations(
   plate: Plate,
   settings: RuleSettings
 ): DesignRuleViolation[] {

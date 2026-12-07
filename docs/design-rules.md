@@ -27,7 +27,7 @@ configure the cylinder's X and Y from Anchor 1, bottom Z, radius and height. The
 error; changing it to a warning allows Run to continue, and Ignore disables the check. When the
 rule finds a move, the cylinder is shown in the 3D view with the affected program line.
 
-## Setup rules
+## Stock placement rules
 
 These check where the plate's stock is, not its moves, so they apply whatever the program does. They are set with the move rules, and **Show** marks the place in the 3D view.
 
