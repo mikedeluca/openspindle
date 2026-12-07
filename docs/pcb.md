@@ -65,7 +65,7 @@ The PCB tab also lists what the PCB checks find of the order and the tools, whic
 - `pcb/mask-after-holes`: mask cleared after a Drill or Mill drill operation.
 - `pcb/height-map-after-mask`: a height map probed after mask clearing on a PCB plate.
 - `pcb/mask-height-map`: a rigid-mounted milled mask with no height map before it (below).
-- `pcb/mill-drill-cutter`: a Mill drill whose widest hole is more than three times its end mill, or over 2.5 mm with an end mill under 1 mm (a 0.6 mm corn bit going round 3.2 and 4 mm holes snaps). Mill those with a flat end mill of at least 2 mm, and the narrower holes with a drill or a second Mill drill operation.
+- `pcb/mill-drill-cutter`: a Mill drill whose widest hole is more than three times its end mill, or over 2.5 mm with an end mill under 1 mm (a 0.6 mm corn bit going round 3.2 and 4 mm holes snaps). The end mill is the diameter the operation was generated with or set to, else its library tool's; with neither, nothing is reported. Mill those with a flat end mill of at least 2 mm, and the narrower holes with a drill or a second Mill drill operation.
 
 A plate that burns mask or silkscreen with the laser but has no [laser test grid](laser.md) notes it, with **Add test grid**; it is a note, not a check.
 
