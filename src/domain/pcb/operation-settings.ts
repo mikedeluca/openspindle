@@ -143,8 +143,11 @@ export function preferredPreset(
   )
 }
 
-/** How far a spring-loaded mask tool is pressed below the surface it rides, mm. */
-export const SPRING_MASK_DEPTH = -0.1
+/**
+ * How far a spring-loaded mask tool is pressed below the surface it rides, mm. Users of Makera's
+ * spring-loaded mask tool report 0 to -0.05 mm, depending on the mask; -0.2 presses too hard.
+ */
+export const SPRING_MASK_DEPTH = -0.05
 
 /** Whether a mask operation's tool is spring-loaded (floating), riding the board's surface. */
 export const isSpringMounted = (values: Values) => values.maskMount === "spring"
