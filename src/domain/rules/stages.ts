@@ -75,12 +75,14 @@ export type ToolRuleSubject = {
   readonly tool: Tool | null
 }
 
-/** One operation of a plate, with its machine's kit and the compiled program. */
+/** One operation of a plate, with its machine's kit, the compiled program and the tool library. */
 export type OperationRuleSubject = {
   readonly operation: Operation
   readonly plate: Plate
   readonly kit: FixtureKit
   readonly compiled: CompiledPlate
+  /** The tool library, which the plate's and its PCB operations' tool ids name. */
+  readonly tools: readonly Tool[]
 }
 
 /** The connected machine, as far as running a plate depends on it. */
