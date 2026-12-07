@@ -5,7 +5,7 @@ import {
   plateIndex,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { worksBack } from "@/domain/pcb/board-steps"
+import { plateSide, worksOtherSide } from "@/domain/pcb/board-steps"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
 import { pcbStepOf } from "@/domain/pcb/process"
 import type { Operation } from "@/domain/operations/operation"
@@ -99,7 +99,10 @@ export function useOpenInJob(plate: Plate) {
   }
 }
 
-/** A copy of an operation for another plate: an operation of its own, with its tools. */
+/**
+ * A copy of an operation for another plate: an operation of its own, with its tools. A layer of
+ * the other side runs there, suppressed here or not.
+ */
 function copyFor(
   plate: Plate,
   operation: Operation,
@@ -111,8 +114,9 @@ function copyFor(
     revision: 0,
     tools: [],
   }
+  if (worksOtherSide(plate, operation)) delete copy.suppressed
   const { source } = copy
-  // The flipped board goes back onto the pins standing in the holes cut for the front.
+  // The flipped board goes back onto the pins standing in the holes cut for the first side.
   const operationCopy: Operation =
     source.kind === "dowel-holes"
       ? {
@@ -129,19 +133,25 @@ function copyFor(
   }
 }
 
+/** The side a flipped plate makes: the other of this plate's. */
+const otherSide = (plate: Plate) =>
+  plateSide(plate) === "back" ? "front" : "back"
+
 /** Why a plate's board cannot be flipped onto a plate of its own; null when it can. */
 function flipReason(plate: Plate): string | null {
-  if (!plate.operations.some(worksBack))
-    return "Flip board needs back-side layers: import the board's back copper, mask or silkscreen."
+  const other = otherSide(plate)
+  if (!plate.operations.some((operation) => worksOtherSide(plate, operation)))
+    return `Flip board needs ${other}-side layers: import the board's ${other} copper, mask or silkscreen.`
   if (!plate.operations.some(({ source }) => source.kind === "dowel-holes"))
     return "Flip board needs alignment pins first: they put the flipped board back where it was."
   return null
 }
 
 /**
- * Flipping the board: a plate for its back, set up as this one, with its pins already
- * installed (Dowel pins in the holes cut for the front), its height map to probe again, and the
- * back-side operations, which this plate keeps suppressed. One change, which Undo takes back.
+ * Flipping the board: a plate for its other side (the back, or the front of a board whose copper
+ * is on the back), set up as this one, with its pins already installed (Dowel pins in the holes
+ * cut for this side), its height map to probe again, and the other side's operations, which this
+ * plate keeps suppressed and the new one runs. One change, which Undo takes back.
  */
 export function useFlipBoard(plate: Plate) {
   const workspace = useWorkspaceStore()
@@ -149,19 +159,23 @@ export function useFlipBoard(plate: Plate) {
   const reason = flipReason(plate)
   const flip = () => {
     const label = plateLabel(plate, plateIndex(workspace.state, plate.id))
-    const back = createPlate(structuredClone(plate.setup))
-    const name = `${label} back`.slice(0, 200)
+    const side = otherSide(plate)
+    const flipped = createPlate(structuredClone(plate.setup))
+    const name = `${label} ${side}`.slice(0, 200)
     const carried = plate.operations.filter(
       (operation) =>
         operation.source.kind === "dowel-holes" ||
         pcbStepOf(operation) === "height-map" ||
-        worksBack(operation)
+        worksOtherSide(plate, operation)
     )
     const commands: WorkspaceCommand[] = [
-      { type: "plates.add", plates: [{ ...back, name }], select: true },
-      ...carried.map((operation) => copyFor(plate, operation, back.id)),
+      { type: "plates.add", plates: [{ ...flipped, name }], select: true },
+      ...carried.map((operation) => copyFor(plate, operation, flipped.id)),
       ...plate.operations
-        .filter((operation) => worksBack(operation) && !isSuppressed(operation))
+        .filter(
+          (operation) =>
+            worksOtherSide(plate, operation) && !isSuppressed(operation)
+        )
         .map((operation): WorkspaceCommand => ({
           type: "operation.suppress",
           plateId: plate.id,
@@ -174,7 +188,7 @@ export function useFlipBoard(plate: Plate) {
       toast.error(result.error)
       return
     }
-    toast(`Added ${name} for the board's back.`)
+    toast(`Added ${name} for the board's ${side}.`)
     void navigate({ to: "/pcb", search: {} })
   }
   return { reason, flip }

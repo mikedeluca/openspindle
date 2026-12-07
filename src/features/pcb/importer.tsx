@@ -36,6 +36,7 @@ import {
   readData,
 } from "@/domain/pcb/operation-data"
 import type { PCBOperationData } from "@/domain/pcb/operation-data"
+import { kitForPlate } from "@/domain/fixtures/catalog"
 import { importDefaults } from "@/domain/pcb/import-defaults"
 import type { Plate } from "@/domain/plate/plate"
 
@@ -182,11 +183,16 @@ export function ImporterView({
         }
         // Sides, flip axis and tools for the board as a whole, with the plate's files.
         const suppressed: Skipped[] = []
+        const laser = kitForPlate(target).laser
         const operations = importDefaults(
           read,
           plateFiles(target),
           workspace.state.tools,
-          target.setup.stock?.material
+          target.setup.stock?.material,
+          laser && {
+            materials: workspace.state.laserMaterials,
+            picks: laser.pcbMaterials,
+          }
         ).map(({ data, suppressed: reason }): Operation => {
           const operation = createOperation(operationName(data), {
             kind: "pcb",

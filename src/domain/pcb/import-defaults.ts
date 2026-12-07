@@ -1,6 +1,10 @@
+import type { PcbLaserMaterials } from "../fixtures/fixture-kit"
+import { forLaser, refOf, settingsOf } from "../laser/laser-material"
+import type { LaserMaterial } from "../laser/laser-material"
 import type { Tool } from "../tools/tool"
-import { toolKindKey } from "../tools/tool"
+import { isLaser, toolKindKey } from "../tools/tool"
 import { holeDiameters } from "./excellon"
+import { laserLayerOf, layerValues } from "./laser-layer"
 import type { PCBOperationData, Values } from "./operation-data"
 import {
   drillMethod,
@@ -12,11 +16,22 @@ import { plotOrigin } from "./plot-origin"
 /** A side of the board. */
 type Side = "front" | "back"
 
-/** The side a layer's file decides: copper and mask; null for drills and the outline. */
+/**
+ * The side a layer's file decides: copper, mask and silkscreen, each role named for its side
+ * ("front", "back-mask", "front-silk"); null for drills and the outline.
+ */
 function layerSide(role: string): Side | null {
-  if (role === "front" || role === "front-mask") return "front"
-  if (role === "back" || role === "back-mask") return "back"
+  if (role === "front" || role.startsWith("front-")) return "front"
+  if (role === "back" || role.startsWith("back-")) return "back"
   return null
+}
+
+/** Whether a side of the board is bare laminate: no copper or mask of the board's is on it. */
+function bareSide(files: readonly PCBOperationData[], side: Side): boolean {
+  return !files.some((data) => {
+    const role = operationRole(data.file)
+    return role === side || role.startsWith(`${side}-mask`)
+  })
 }
 
 /**
@@ -180,6 +195,7 @@ export function defaultTool(
   library: readonly Tool[]
 ): Tool | undefined {
   const role = operationRole(data.file)
+  if (laserLayerOf(role)) return library.find(isLaser)
   if (role === "front" || role === "back") return isolationTool(library)
   if (role === "front-mask" || role === "back-mask") return maskTool(library)
   if (role === "outline") return outlineTool(library)
@@ -194,31 +210,75 @@ export function defaultTool(
 /** A PCB file as an import makes it: its data, and whether it starts suppressed and why. */
 export type ImportedFile = {
   readonly data: PCBOperationData
-  /** Why it starts suppressed: it works the other side than the board's copper. Null when not. */
+  /**
+   * Why it starts suppressed: it works the other side than the board's copper, or burns with a
+   * laser the library lacks. Null when not.
+   */
   readonly suppressed: string | null
 }
+
+/** The laser an import can use: the library's laser materials, and the kit's picks among them. */
+export type ImportLaser = {
+  readonly materials: readonly LaserMaterial[]
+  readonly picks: PcbLaserMaterials
+}
+
+/**
+ * The material a laser layer starts with, as the kit picks it (`PcbLaserMaterials`) and the
+ * library holds it for the laser: for a silkscreen, the bare laminate's on a side without copper
+ * or mask, else the mask's; for the mask, the mask clearing one. Undefined for none.
+ */
+function layerMaterial(
+  role: string,
+  board: readonly PCBOperationData[],
+  laser: ImportLaser,
+  tool: Tool
+): LaserMaterial | undefined {
+  const side = layerSide(role)
+  const layer = laserLayerOf(role)
+  if (!side || !layer) return undefined
+  let id: string | undefined = laser.picks.clearMask
+  if (layer.purpose === "silkscreen")
+    id = bareSide(board, side)
+      ? laser.picks.bareSilkscreen
+      : laser.picks.maskSilkscreen
+  return laser.materials.find(
+    (material) => material.id === id && forLaser(material, tool.id)
+  )
+}
+
+/** A milled mask role's laser version: "back-mask" burns as "back-mask-laser". */
+const laserMask = (role: string) =>
+  role === "front-mask" || role === "back-mask" ? `${role}-laser` : role
 
 /**
  * The settings an import's PCB files start with, among the plate's PCB files already there:
  *
  * - With the board's copper all on the back, its drills and outline machine from the back too,
- *   and a layer of the front (Front mask) starts suppressed: a plate machines one side.
+ *   and a layer of the front (a front silkscreen or mask) starts suppressed: a plate machines one
+ *   side, and Flip board makes a plate for the other.
  * - Every back-side operation flips about the same X: the axis the plate's back-side operations
  *   set, else the middle of the board outline, so the flipped board stays on the blank.
- * - Each takes a library tool for what it cuts (`defaultTool`), with its PCB preset, else its
+ * - With a laser in the library, a mask burns with it (raster) rather than being milled; a laser
+ *   layer takes the material the kit picks for it (`layerMaterial`). Without one, a silkscreen
+ *   starts suppressed.
+ * - Each takes a library tool for what it does (`defaultTool`), with its PCB preset, else its
  *   preset for the stock's material.
  */
 export function importDefaults(
   imported: readonly PCBOperationData[],
   existing: readonly PCBOperationData[],
   library: readonly Tool[],
-  stockMaterial?: string | null
+  stockMaterial?: string | null,
+  laser?: ImportLaser | null
 ): ImportedFile[] {
   const board = [...existing, ...imported]
   const copper = copperSide(board)
   const axis = boardFlipAxis(board)
+  const laserTool = library.find(isLaser)
   return imported.map((data) => {
-    const role = operationRole(data.file)
+    const detected = operationRole(data.file)
+    const role = laserTool ? laserMask(detected) : detected
     const values: Values = { ...data.values }
     if (copper === "back" && role === "drill") values.drillSide = "back"
     if (copper === "back" && role === "outline") values.cutSide = "back"
@@ -228,7 +288,12 @@ export function importDefaults(
       values.drillSide === "back" ||
       (role === "outline" && values.cutSide === "back")
     if (back && axis !== null) values.mirrorAxis = axis
-    const placed: PCBOperationData = { ...data, values }
+    if (role.endsWith("-mask-laser")) values.maskLaserFill = "raster"
+    const placed: PCBOperationData = {
+      ...data,
+      file: { ...data.file, role },
+      values,
+    }
     const tool = defaultTool(placed, library)
     const withTool: PCBOperationData = tool
       ? {
@@ -237,12 +302,38 @@ export function importDefaults(
           presetId: preferredPreset(tool, stockMaterial)?.id ?? "",
         }
       : placed
-    const opposite = copper !== null && side !== null && side !== copper
-    return {
-      data: withTool,
-      suppressed: opposite
-        ? `${copper === "back" ? "Front" : "Back"} side: the board's copper is on the ${copper}, so it needs the board flipped onto a plate of its own.`
-        : null,
-    }
+    const layer = laserLayerOf(role)
+    const material =
+      tool && layer && laser
+        ? layerMaterial(role, board, laser, tool)
+        : undefined
+    const made: PCBOperationData =
+      material && layer
+        ? {
+            ...withTool,
+            values: {
+              ...withTool.values,
+              ...layerValues(settingsOf(material), layer),
+            },
+            laserMaterial: refOf(material),
+          }
+        : withTool
+    return { data: made, suppressed: suppression(role, copper, !!laserTool) }
   })
+}
+
+/** Why an imported layer starts suppressed; null when it does not. */
+function suppression(
+  role: string,
+  copper: Side | null,
+  hasLaser: boolean
+): string | null {
+  const side = layerSide(role)
+  if (copper !== null && side !== null && side !== copper) {
+    const other = side === "front" ? "Front" : "Back"
+    return `${other} side: the board's copper is on the ${copper}, so it is made with the board flipped. Flip board makes a plate for the ${side}, where it runs.`
+  }
+  if (laserLayerOf(role) && !hasLaser)
+    return "The tool library has no laser to burn it with. Add the laser to the library, then choose it as this operation's tool and include it again."
+  return null
 }

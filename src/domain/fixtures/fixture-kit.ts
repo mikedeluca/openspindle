@@ -135,6 +135,17 @@ export type DowelPins = {
 }
 
 /**
+ * The laser materials (`LaserMaterial` ids among `MachineLaser.materials`) a PCB laser layer an
+ * import makes starts with: a silkscreen burnt into a side's bare laminate, one burnt into solder
+ * mask, and mask cleared off the pads. Absent, the layer keeps its own defaults.
+ */
+export type PcbLaserMaterials = {
+  readonly bareSilkscreen?: string
+  readonly maskSilkscreen?: string
+  readonly clearMask?: string
+}
+
+/**
  * How a machine's firmware runs a laser module, as its kit has it from the firmware's source:
  * the tool number it takes the module as, the blocks that enter and leave its laser mode, and
  * what S means there. Laser operations write machine-neutral moves (`laserBody`) whose S is the
@@ -157,6 +168,8 @@ export type MachineLaser = {
    * adds to one: the vendor's published settings and those found on this machine.
    */
   readonly materials: readonly LaserMaterialSeed[]
+  /** The materials a PCB import starts its laser layers with (`PcbLaserMaterials`). */
+  readonly pcbMaterials: PcbLaserMaterials
 }
 
 export abstract class FixtureKit {

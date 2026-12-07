@@ -1,3 +1,4 @@
+import type { PcbLaserMaterials } from "../fixture-kit"
 import type {
   LaserMaterialFill,
   LaserMaterialSeed,
@@ -206,3 +207,13 @@ export const Z1_LASER_MATERIALS: readonly LaserMaterialSeed[] = [
   ...Z1_STARTING_GUESSES,
   ...MAKERA_REFERENCE,
 ]
+
+/**
+ * The materials a PCB import starts the Z1's laser layers with: the bare FR4 guess for a silkscreen
+ * on a side without copper or mask, the grid's green mask silkscreen on mask. None for clearing
+ * mask: the grid's Clear mask result is for copper pours, and burnt isolated pads off.
+ */
+export const Z1_PCB_LASER_MATERIALS: PcbLaserMaterials = {
+  bareSilkscreen: "z1-guess-fr4-bare-silkscreen",
+  maskSilkscreen: "z1-grid-2026-12-06-green-mask-silkscreen",
+}
