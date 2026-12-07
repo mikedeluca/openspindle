@@ -42,16 +42,16 @@ pcb2gcode, given the layer inverted with a hairline tool, outlines the inside of
 
 Either way, passes alternate the line direction: along X on the first pass, along Y on the second, and so on, so repeated passes cross. A shape too narrow to shrink is burnt along its middle. Back layers mirror about the same flip axis as Back copper. A laser layer converts on its own, never with other layers.
 
-| Setting      | Mask default | Silkscreen default | What it does                                                         |
-| ------------ | ------------ | ------------------ | -------------------------------------------------------------------- |
-| Fill         | Raster       | Each shape         | The whole layer scanned together, or each shape traced and filled    |
-| Spot size    | 0.1 mm       | 0.1 mm             | The burnt line's width; from the tool's diameter                     |
+| Setting      | Mask default | Silkscreen default | What it does                                                                                 |
+| ------------ | ------------ | ------------------ | -------------------------------------------------------------------------------------------- |
+| Fill         | Raster       | Each shape         | The whole layer scanned together, or each shape traced and filled                            |
+| Spot size    | 0.1 mm       | 0.1 mm             | The burnt line's width; from the tool's diameter                                             |
 | Power        | 50%          | 15%                | Share of full power; yours, from the test grid or a laser material, never from a tool preset |
-| Speed        | 600 mm/min   | 1500 mm/min        | Burning speed; a preset's feed rate supplies it                      |
-| Pad inset    | 0.05 mm      | —                  | How far inside each mask opening the burn stays                      |
-| Line spacing | 0.05 mm      | 0.05 mm            | Between fill or scan lines                                           |
-| Passes       | 2            | 1                  | Times over each shape (each shape) or over the layer (raster)        |
-| Focus height | 0 mm         | 0 mm               | The work Z it burns at; 0 puts the focus on the work surface         |
+| Speed        | 600 mm/min   | 1500 mm/min        | Burning speed; a preset's feed rate supplies it                                              |
+| Pad inset    | 0.05 mm      | —                  | How far inside each mask opening the burn stays                                              |
+| Line spacing | 0.05 mm      | 0.05 mm            | Between fill or scan lines                                                                   |
+| Passes       | 2            | 1                  | Times over each shape (each shape) or over the layer (raster)                                |
+| Focus height | 0 mm         | 0 mm               | The work Z it burns at; 0 puts the focus on the work surface                                 |
 
 Set the work Z origin on the board's surface. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
 
@@ -93,6 +93,7 @@ A new library starts with the reference materials the machine's kit has (`Machin
 
 - Makera's settings for the Carvera's 2.5 W and Carvera Air's 5 W laser modules (wiki.makera.com, Speeds and feeds, "Laser Module - Carvera (2.5w) and Carvera Air (5w)"): PCB silkscreen on light and on dark solder mask, MDF, paper, corrugated cardboard, EVA foam, felt, leather, engraving rubber, wooden veneer, softwoods, hardwoods and masking tape, for engraving, image engraving and cutting as the table gives them. They are for any laser and unverified: Makera did not publish them for the Z1's module. Where the table gives 2–3 passes, the material takes 3 for cardboard and 2 for rubber.
 - Two results of a test grid of 5 mm squares on cured green UV solder mask over a 1 oz copper pour with the Z1 Laser Module, verified, for the library's Makera Z1 Laser Module when it holds it (else any laser): **Silkscreen / mark** at 10%, 760 mm/min, one pass, 0.1 mm spacing, each shape, the whitest mark of the grid; and **Clear mask** on a copper pour at 100%, 760 mm/min, one pass, 0.1 mm spacing. The second cleared a square on the pour but burnt the copper off isolated pads (below): do not use it for pads without a grid of your own on pads.
+- **FR4, bare (light char)**, **Silkscreen / mark** at 30%, 800 mm/min, one pass, 0.1 mm spacing, each shape, for the Makera Z1 Laser Module: a silkscreen burnt into the bare laminate of a board's side without copper or mask, such as the front of a board whose copper is all on the back. It is a starting guess, unverified: burn a test grid on the same laminate first. The char should only discolour the surface, never cut into the glass weave. FR4 is glass-reinforced epoxy with a brominated flame retardant, and lasering it gives off harmful fumes: keep the enclosure closed and the extraction running.
 
 A library kept from an earlier version is never given materials it did not have: **Add reference materials** adds those of the reference materials it lacks, and shows only while it lacks some.
 

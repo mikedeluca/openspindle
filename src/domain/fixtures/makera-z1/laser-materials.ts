@@ -166,8 +166,43 @@ const Z1_GRID_RESULTS: readonly LaserMaterialSeed[] = [
   },
 ]
 
-/** The laser materials a new library starts with on a Z1: Makera's reference, then the Z1's own. */
+/**
+ * Starting points for a material no reference or grid gives yet: unverified guesses, each to be
+ * confirmed with a test grid on the material before relying on it.
+ */
+const Z1_STARTING_GUESSES: readonly LaserMaterialSeed[] = [
+  {
+    schemaVersion: 1,
+    // Silkscreen on a board's bare side: the laser lightly chars the FR4 laminate, darkening its
+    // surface without cutting into the glass weave.
+    id: "z1-guess-fr4-bare-silkscreen",
+    name: "FR4, bare (light char)",
+    purpose: "silkscreen",
+    laserId: Z1_LASER_MODULE_ID,
+    power: 30,
+    speed: 800,
+    passes: 1,
+    spacing: 0.1,
+    fill: "shapes",
+    airAssist: "unknown",
+    focusOffset: 0,
+    notes:
+      "A starting guess, not a tested setting: confirm it with a test grid on the same laminate. The char should only discolour the surface; lower the power or raise the speed if it cuts into the glass weave. FR4 is glass-reinforced epoxy with a brominated flame retardant: lasering it gives off harmful fumes, so keep the enclosure closed and the extraction running.",
+    source: {
+      kind: "reference",
+      title: "Spinnvill starting guess, to confirm with a test grid",
+      url: null,
+    },
+    verified: false,
+  },
+]
+
+/**
+ * The laser materials a new library starts with on a Z1: the Z1's own results, the starting
+ * guesses, then Makera's reference.
+ */
 export const Z1_LASER_MATERIALS: readonly LaserMaterialSeed[] = [
   ...Z1_GRID_RESULTS,
+  ...Z1_STARTING_GUESSES,
   ...MAKERA_REFERENCE,
 ]
