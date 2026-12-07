@@ -1,14 +1,57 @@
 import { useId, useState } from "react"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { MeasurementInput } from "@/components/workspace/measurement-input"
-import { LaserGridParamsSchema } from "@/domain/laser/laser-grid"
-import type { LaserGridParams } from "@/domain/laser/laser-grid"
+import {
+  LaserFillSchema,
+  LaserGridParamsSchema,
+  LaserPatternSchema,
+} from "@/domain/laser/laser-grid"
+import type { LaserGridParams, LaserPattern } from "@/domain/laser/laser-grid"
+
+/** One of the grid's choices: its label, its options and where it is in the parameters. */
+type Choice = {
+  readonly key: "pattern" | "fill"
+  readonly label: string
+  readonly options: readonly {
+    readonly value: string
+    readonly label: string
+  }[]
+}
+
+const CHOICES: readonly Choice[] = [
+  {
+    key: "pattern",
+    label: "Pattern",
+    options: [
+      { value: "squares", label: "Squares" },
+      { value: "pads", label: "Pads" },
+    ],
+  },
+  {
+    key: "fill",
+    label: "Fill",
+    options: [
+      { value: "shapes", label: "Each shape" },
+      { value: "raster", label: "Raster" },
+    ],
+  },
+]
 
 /** One of the grid's numbers: where it is in the parameters, its label and its unit. */
 type Setting = {
   readonly key: string
   readonly label: string
   readonly unit?: string
+  /** The only pattern that uses it; without one, both do. */
+  readonly pattern?: LaserPattern
   readonly read: (params: LaserGridParams) => number
   readonly write: (params: LaserGridParams, value: number) => LaserGridParams
 }
@@ -32,8 +75,32 @@ const SETTINGS: readonly Setting[] = [
     key: "size",
     label: "Square size",
     unit: "mm",
+    pattern: "squares",
     read: (p) => p.size,
     write: (p, size) => ({ ...p, size }),
+  },
+  {
+    key: "pad-diameter",
+    label: "Pad diameter",
+    unit: "mm",
+    pattern: "pads",
+    read: (p) => p.padDiameter,
+    write: (p, padDiameter) => ({ ...p, padDiameter }),
+  },
+  {
+    key: "pad-pitch",
+    label: "Pad pitch",
+    unit: "mm",
+    pattern: "pads",
+    read: (p) => p.padPitch,
+    write: (p, padPitch) => ({ ...p, padPitch }),
+  },
+  {
+    key: "pad-count",
+    label: "Pads",
+    pattern: "pads",
+    read: (p) => p.padCount,
+    write: (p, padCount) => ({ ...p, padCount }),
   },
   {
     key: "gap",
@@ -117,8 +184,22 @@ const textsOf = (params: LaserGridParams) =>
     SETTINGS.map((setting) => [setting.key, String(setting.read(params))])
   )
 
+/** A choice's new value in the parameters, when it is one of its options. */
+function chosen(
+  params: LaserGridParams,
+  key: Choice["key"],
+  value: string
+): LaserGridParams | null {
+  if (key === "pattern") {
+    const pattern = LaserPatternSchema.safeParse(value)
+    return pattern.success ? { ...params, pattern: pattern.data } : null
+  }
+  const fill = LaserFillSchema.safeParse(value)
+  return fill.success ? { ...params, fill: fill.data } : null
+}
+
 /**
- * A laser test grid's settings: where it is, its squares, the powers its rows and the speeds its
+ * A laser test grid's settings: where it is, its pattern and fill, its cells, the powers its rows and the speeds its
  * columns burn at, and how. A change is applied once the settings it makes are valid.
  */
 export function LaserGridSettings({
@@ -146,27 +227,68 @@ export function LaserGridSettings({
     const parsed = LaserGridParamsSchema.safeParse(setting.write(value, number))
     if (parsed.success) onChange(parsed.data)
   }
+  function choose(key: Choice["key"], next: string | null) {
+    if (next === null) return
+    const params = chosen(value, key, next)
+    if (params) onChange(params)
+  }
+  const [position, rest] = [SETTINGS.slice(0, 2), SETTINGS.slice(2)]
+  const inPattern = (setting: Setting) =>
+    (setting.pattern ?? value.pattern) === value.pattern
   return (
     <FieldGroup className="gap-3">
-      {SETTINGS.map((setting) => (
-        <Field
-          key={setting.key}
-          orientation="horizontal"
-          className="min-w-0 [&>[data-slot=input-group]]:w-[118px] [&>[data-slot=input-group]]:shrink-0"
-        >
-          <FieldLabel htmlFor={`${id}-${setting.key}`}>
-            {setting.label}
+      {position.map(renderSetting)}
+      {CHOICES.map((choice) => (
+        <Field key={choice.key} orientation="horizontal" className="min-w-0">
+          <FieldLabel htmlFor={`${id}-${choice.key}`}>
+            {choice.label}
           </FieldLabel>
-          <MeasurementInput
-            id={`${id}-${setting.key}`}
-            type="number"
-            value={texts[setting.key]}
-            unit={setting.unit}
-            required
-            onChange={(event) => edit(setting, event.target.value)}
-          />
+          <Select
+            items={choice.options}
+            value={value[choice.key]}
+            onValueChange={(next) => choose(choice.key, next)}
+          >
+            <SelectTrigger
+              id={`${id}-${choice.key}`}
+              className="w-[118px] min-w-0 shrink-0"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {choice.options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </Field>
       ))}
+      {rest.filter(inPattern).map(renderSetting)}
     </FieldGroup>
   )
+
+  function renderSetting(setting: Setting) {
+    return (
+      <Field
+        key={setting.key}
+        orientation="horizontal"
+        className="min-w-0 [&>[data-slot=input-group]]:w-[118px] [&>[data-slot=input-group]]:shrink-0"
+      >
+        <FieldLabel htmlFor={`${id}-${setting.key}`}>
+          {setting.label}
+        </FieldLabel>
+        <MeasurementInput
+          id={`${id}-${setting.key}`}
+          type="number"
+          value={texts[setting.key]}
+          unit={setting.unit}
+          required
+          onChange={(event) => edit(setting, event.target.value)}
+        />
+      </Field>
+    )
+  }
 }

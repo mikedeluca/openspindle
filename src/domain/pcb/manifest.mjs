@@ -23,6 +23,16 @@ const side = (id, label) => ({
     { value: "back", label: "Back (mirrored)" },
   ],
 })
+const fill = (id, value) => ({
+  id,
+  label: "Fill",
+  type: "select",
+  default: value,
+  options: [
+    { value: "shapes", label: "Each shape" },
+    { value: "raster", label: "Raster" },
+  ],
+})
 const parameterGroups = {
   zsafe: "board",
   zchange: "board",
@@ -68,12 +78,14 @@ const parameterGroups = {
   maskLaserSpacing: "laser-mask",
   maskLaserPasses: "laser-mask",
   maskLaserZ: "laser-mask",
+  maskLaserFill: "laser-mask",
   silkLaserSpot: "laser-silk",
   silkLaserPower: "laser-silk",
   silkLaserSpeed: "laser-silk",
   silkLaserSpacing: "laser-silk",
   silkLaserPasses: "laser-silk",
   silkLaserZ: "laser-silk",
+  silkLaserFill: "laser-silk",
 }
 /** Drilling values only one drill method uses; the others apply to both. */
 const parameterMethods = {
@@ -297,7 +309,10 @@ export const parameters = [
   number("bridges", "Holding tab width (0 disables)", 1, 0, 20, 0.1, "mm"),
   number("bridgesnum", "Holding tab count", 4, 0, 32, 1),
   number("zbridges", "Holding tab top", -1, -20, 0, 0.01, "mm"),
-  // Laser: the spot follows the edge of what it burns, a pad's inset inward for the mask.
+  // Laser: the spot follows the edge of what it burns, a pad's inset inward for the mask. Fill
+  // chooses each shape traced and filled in turn, or every shape rastered together: the mask
+  // rasters, so isolated pads side by side take their heat a line at a time.
+  fill("maskLaserFill", "raster"),
   number("maskLaserSpot", "Spot size", 0.1, 0.01, 2, 0.001, "mm"),
   number("maskLaserPower", "Power", 50, 0.1, 100, 0.1, "%"),
   number("maskLaserSpeed", "Speed", 600, 1, 20000, 1, "mm/min"),
@@ -305,6 +320,7 @@ export const parameters = [
   number("maskLaserSpacing", "Line spacing", 0.05, 0.01, 1, 0.005, "mm"),
   number("maskLaserPasses", "Passes", 2, 1, 20, 1),
   number("maskLaserZ", "Focus height", 0, -5, 20, 0.01, "mm"),
+  fill("silkLaserFill", "shapes"),
   number("silkLaserSpot", "Spot size", 0.1, 0.01, 2, 0.001, "mm"),
   number("silkLaserPower", "Power", 15, 0.1, 100, 0.1, "%"),
   number("silkLaserSpeed", "Speed", 1500, 1, 20000, 1, "mm/min"),

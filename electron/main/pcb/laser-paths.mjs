@@ -3,8 +3,9 @@
  * the cured mask. pcb2gcode, given the layer inverted with a hairline tool (`LASER_TRACE`), goes
  * round the inside of every shape it draws: each pad opening, each legend stroke. Each shape is
  * shrunk by half the spot, so the burn's edge falls on the shape's edge, and for the mask by
- * the pad inset too, so the mask keeps covering the copper's edge; it is then traced round and
- * filled with lines (`laserBody`). A shape too narrow for that is burnt along its middle.
+ * the pad inset too, so the mask keeps covering the copper's edge; then, as the layer's Fill
+ * says, each shape is traced round and filled with lines, or all of them are rastered together
+ * (`laserBody`). A shape too narrow for that is burnt along its middle.
  */
 // Used only while converting, once both modules are loaded.
 import { InputError } from "./converter.mjs"
@@ -49,6 +50,7 @@ export function laserProgram(program, parameters, role) {
     passes: value("Passes"),
     z: value("Z"),
     zsafe: parameters.zsafe,
+    fill: value("Fill"),
   })
   if (!lines)
     throw new InputError(

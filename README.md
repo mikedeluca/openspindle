@@ -52,8 +52,8 @@ See [Patterns / Textures](docs/patterns.md) and [the standalone engine](patterns
 ### Laser module
 
 - Runs the Makera Z1 Laser Module (5 W, 450 nm) in the Z1's laser mode (`M321`/`M322`): the firmware takes the module as T8888 and measures it, power is `S` on burning moves, and travel is `G0`, which never fires the laser.
-- PCB laser operations: burn the cured UV solder mask off the pads (Front/Back mask (laser), with a pad inset) and mark the silkscreen into it (Front/Back silkscreen (laser)), each traced and filled with lines at your power, speed, passes and spacing.
-- A laser test grid of squares at a range of powers and speeds, to find your settings.
+- PCB laser operations: burn the cured UV solder mask off the pads (Front/Back mask (laser), with a pad inset) and mark the silkscreen into it (Front/Back silkscreen (laser)), rastered across the layer (firing only inside shapes) or traced and filled shape by shape, at your power, speed, passes and spacing.
+- A laser test grid of squares, or rows of round pads, at a range of powers and speeds, to find your settings.
 - Wear goggles rated for 450 nm and keep the enclosure closed. Not yet run on a real Z1.
 
 See [Laser](docs/laser.md).
