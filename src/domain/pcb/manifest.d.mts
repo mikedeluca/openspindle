@@ -74,6 +74,7 @@ export declare function isDrillFile(file: {
   content: string
 }): boolean
 export declare const parameters: readonly ParameterDefinition[]
+export declare const MASK_COVERED_NOTE: string
 export declare const LIMITS: Readonly<{
   inputFile: number
   inputTotal: number

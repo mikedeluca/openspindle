@@ -143,6 +143,18 @@ export function preferredPreset(
   )
 }
 
+/** How far a spring-loaded mask tool is pressed below the surface it rides, mm. */
+export const SPRING_MASK_DEPTH = -0.1
+
+/** Whether a mask operation's tool is spring-loaded (floating), riding the board's surface. */
+export const isSpringMounted = (values: Values) => values.maskMount === "spring"
+
+/** A number parameter's default, as the conversion core takes it without a value. */
+function defaultOf(id: string): number | null {
+  const field = parameters.find((parameter) => parameter.id === id)
+  return field?.type === "number" ? field.default : null
+}
+
 const DEGREES = Math.PI / 180
 
 /** Half a tapered tip's included angle: half its point angle, else its taper angle. */
@@ -261,11 +273,19 @@ export function toolValues(
     const depth = edits.zwork as string | boolean | undefined
     put("millDiameter", cuttingDiameter(tool, depth ?? values.zwork))
   } else if (kind === "mask") {
-    put("maskFeed", preset?.feedRate)
-    put("maskVertfeed", preset?.plungeFeed)
-    put("maskSpeed", preset?.rpm)
-    // Mask depth is entered independently; a copper preset's stepdown never supplies it.
-    put("maskDiameter", cuttingDiameter(tool, edits.maskDepth))
+    // Scraping mask is gentle: without a preset's values it starts at the mask's own.
+    put("maskFeed", preset?.feedRate ?? defaultOf("maskFeed"))
+    put("maskVertfeed", preset?.plungeFeed ?? defaultOf("maskVertfeed"))
+    put("maskSpeed", preset?.rpm ?? defaultOf("maskSpeed"))
+    // Mask depth is the mask's own, never a copper preset's stepdown: just through the mask
+    // for a rigid tool, a slight preload for a spring-loaded one, which cuts its tip's width.
+    const spring = isSpringMounted(edits)
+    put("maskDepth", spring ? SPRING_MASK_DEPTH : defaultOf("maskDepth"))
+    const depth = edits.maskDepth as string | boolean | undefined
+    put(
+      "maskDiameter",
+      cuttingDiameter(tool, spring ? undefined : (depth ?? values.maskDepth))
+    )
   } else if (kind === "outline") {
     put("cutterDiameter", tool.diameter)
     put("cutFeed", preset?.feedRate)
