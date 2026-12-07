@@ -12,11 +12,14 @@ The module mounts in the spindle's collet like a tool and never turns. Its cable
 
 The laser is always the program's tool, never a numbered tool: a laser operation binds the plate's implicit tool, and the Add operation and PCB editors assign it there. A numbered entry holding a laser is an error (`tool-laser-numbered`, [design rules](design-rules.md)), since a tool change there would take it as a cutter.
 
+The Device page's **Tool** list offers the module, when the machine's kit has a laser and the library holds a laser tool, under the number the kit takes it as (`T8888` on the Z1) with its name: the selected plate's laser, else the library's first. **Set** records it as the tool in the spindle; **Change** runs the machine's tool change to it (`M6 T8888`), which measures it but, unlike `M321`, does not enter laser mode or apply its offset.
+
 ## Laser mode
 
 The machine's kit says how it takes the laser (`MachineLaser`, `src/domain/fixtures/makera-z1/laser.ts`). On the Z1:
 
 - `M321` enters laser mode. The firmware changes to the module as tool `T8888` (`M6 T8888`): it stops and waits for you to fit the module, then measures it on the tool setter, as for any manual tool change. It then applies the module's laser offset, which by default puts the focus 7 mm below its tip at work Z0 (`laser_module_offset_z`, -7.0 in the default configuration).
+  The Job tab knows this change: a laser operation's step names the change to the module (`T8888 · ` and the laser's name), and while the machine waits for `T8888` it asks you to install the plate's laser, with no warning about a tool missing from the tool table, though the laser has no number there. The kit's laser tool number says which request it is, not a number written into the program.
 - In laser mode `M3` arms the laser and `M5` switches it off. `S` on a `G1` is the share of full power, 0 to 1, and stays set for the moves after it. The laser fires only on `G1`, `G2` and `G3`; a rapid (`G0`) never fires it.
 - `M322` leaves laser mode with the laser off and clears the offset.
 - A Stop or a halt leaves laser mode and switches the laser off.
