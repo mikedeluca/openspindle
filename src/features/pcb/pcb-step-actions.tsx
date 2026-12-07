@@ -31,6 +31,7 @@ import {
   inRecommendedOrder,
   laserWithoutTestGrid,
   recommendedOrder,
+  stepShortLabel,
 } from "@/domain/pcb/process"
 import type { PcbStepStatus } from "@/domain/pcb/process"
 import type { PcbTabStepId } from "@/domain/pcb/progress"
@@ -278,7 +279,7 @@ export function PcbProcessSummary({ plate }: { plate: Plate }) {
   ).length
   let at = "all steps done"
   if (next >= 0)
-    at = `step ${next + 1} of ${states.length} · ${states[next].step.label}`
+    at = `step ${next + 1} of ${states.length} · ${stepShortLabel(states[next].step)}`
   return (
     <div className="flex items-center gap-2 text-sm">
       <CircuitBoard className="size-4 shrink-0" />

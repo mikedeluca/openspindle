@@ -69,9 +69,10 @@ function BoardFitLine({ plate }: { plate: Plate }) {
 }
 
 /**
- * The board: its PCB files (each opens at its step), which sides they make and the flip axis,
- * more files to import, and the blank: its size and place on the bed, how the board sits on
- * it, and what the stock placement rules find.
+ * The board: first the blank (its size and place on the bed, how the board sits on it, and what
+ * the stock placement rules find), then its PCB files (each opens at its step), which sides they
+ * make and the flip axis, and more files to import: a drop zone before the first, then an Add
+ * files button.
  */
 export function BoardPanel({
   plate,
@@ -86,6 +87,12 @@ export function BoardPanel({
   const findings = usePlacementFindings(plate)
   return (
     <FieldGroup className="gap-6">
+      <FieldSet>
+        <FieldLegend>Blank</FieldLegend>
+        <BoardFitLine plate={plate} />
+        <DiagnosticsList plate={plate} diagnostics={findings} />
+        <PlateStockPanel plate={plate} />
+      </FieldSet>
       <FieldSet>
         <FieldLegend>PCB files</FieldLegend>
         {sides && (
@@ -132,13 +139,11 @@ export function BoardPanel({
             ))}
           </ItemGroup>
         )}
-        <ImporterView plateId={plate.id} onClose={() => {}} />
-      </FieldSet>
-      <FieldSet>
-        <FieldLegend>Blank</FieldLegend>
-        <BoardFitLine plate={plate} />
-        <DiagnosticsList plate={plate} diagnostics={findings} />
-        <PlateStockPanel plate={plate} />
+        <ImporterView
+          plateId={plate.id}
+          compact={files.length > 0}
+          onClose={() => {}}
+        />
       </FieldSet>
     </FieldGroup>
   )

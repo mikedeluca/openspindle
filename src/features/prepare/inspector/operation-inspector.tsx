@@ -196,11 +196,14 @@ export function OperationInspector({
   operation,
   panel,
   onPanel,
+  run = true,
 }: {
   plate: Plate
   operation: Operation
   panel: PrepareSearch["panel"]
   onPanel: (panel: PrepareSearch["panel"]) => void
+  /** Whether it offers Run; false where the panel round it runs the operation already. */
+  run?: boolean
 }) {
   const diagnostics = inspectorDiagnostics(
     useKeyedDiagnostics(plate),
@@ -238,13 +241,15 @@ export function OperationInspector({
           plate={plate}
           operation={operation}
         />
-        <div className="flex">
-          <RunOperationMenu
-            plate={plate}
-            operation={operation}
-            label={operationLabel(operation)}
-          />
-        </div>
+        {run && (
+          <div className="flex">
+            <RunOperationMenu
+              plate={plate}
+              operation={operation}
+              label={operationLabel(operation)}
+            />
+          </div>
+        )}
         <OperationPaths
           key={`${operation.id}-paths`}
           plate={plate}

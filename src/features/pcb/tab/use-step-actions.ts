@@ -132,9 +132,9 @@ function copyFor(
 /** Why a plate's board cannot be flipped onto a plate of its own; null when it can. */
 function flipReason(plate: Plate): string | null {
   if (!plate.operations.some(worksBack))
-    return "No back-side layers on this plate: import the board's back copper, mask or silkscreen first."
+    return "Flip board needs back-side layers: import the board's back copper, mask or silkscreen."
   if (!plate.operations.some(({ source }) => source.kind === "dowel-holes"))
-    return "Add alignment pins first: they put the flipped board back where it was."
+    return "Flip board needs alignment pins first: they put the flipped board back where it was."
   return null
 }
 

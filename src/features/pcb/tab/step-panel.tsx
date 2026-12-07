@@ -22,7 +22,11 @@ import { formatMillimetres } from "@/domain/geometry/millimetres"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
 import { holeDiameters } from "@/domain/pcb/excellon"
 import { readData } from "@/domain/pcb/operation-data"
-import { holeTooWideForCutter, millDrillCutter } from "@/domain/pcb/process"
+import {
+  holeTooWideForCutter,
+  millDrillCutter,
+  stepShortLabel,
+} from "@/domain/pcb/process"
 import type { PcbTabStepId } from "@/domain/pcb/progress"
 import { operationLabel } from "@/domain/operations/operation-label"
 import type { Operation } from "@/domain/operations/operation"
@@ -131,7 +135,7 @@ function HoleSizes({ operations }: { operations: readonly Operation[] }) {
 
 /**
  * A step's operations: one chosen among them when it has several, with its settings as Prepare's
- * inspector shows them (its editor, tools, Run and problems).
+ * inspector shows them (its editor, tools and problems; the step's own actions run it).
  */
 function StepOperations({
   plate,
@@ -181,6 +185,7 @@ function StepOperations({
         operation={operation}
         panel={panel}
         onPanel={setPanel}
+        run={false}
       />
     </>
   )
@@ -301,7 +306,7 @@ export function StepPanel({
       <div className="flex shrink-0 flex-col gap-3 border-b p-4">
         <div aria-live="polite" className="flex flex-col gap-1">
           <h2 className="flex items-center gap-2 font-medium">
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1">
               <span className="font-numeric">{index + 1}</span> of{" "}
               <span className="font-numeric">{states.length}</span> ·{" "}
               {step.label}
@@ -350,7 +355,7 @@ export function StepPanel({
         </Button>
         {following && (
           <Button onClick={() => onStep(following.step.id)}>
-            Next: {following.step.label}
+            Next: {stepShortLabel(following.step)}
           </Button>
         )}
       </div>

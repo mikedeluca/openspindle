@@ -2,6 +2,7 @@ import { Check } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Item, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
+import { stepShortLabel } from "@/domain/pcb/process"
 import type { PcbTabStepId } from "@/domain/pcb/progress"
 import { STEP_STATUS } from "../pcb-step-actions"
 
@@ -60,8 +61,11 @@ export function StepList({
                   <span className="font-numeric text-muted-foreground">
                     {index + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-left">
-                    {step.label}
+                  <span
+                    className="min-w-0 flex-1 truncate text-left"
+                    title={step.label}
+                  >
+                    {stepShortLabel(step)}
                   </span>
                   {count > 0 && (
                     <Badge
