@@ -9,6 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import {
   Item,
@@ -76,6 +77,7 @@ function AddDowelHoles({ plate }: { plate: Plate }) {
   const add = useAddOperation()
   const [open, setOpen] = useState(false)
   const [pin, setPin] = useState<number>(pins?.pinDiameter ?? Number.NaN)
+  const [installed, setInstalled] = useState(false)
   if (!pins || reason)
     return (
       <ReasonButton label="Add" reason={reason} variant="outline" size="xs">
@@ -120,15 +122,35 @@ function AddDowelHoles({ plate }: { plate: Plate }) {
               : "Enter the diameter of the pins you have, such as 3.175 mm for 1/8 in."}
           </FieldDescription>
         </Field>
+        <Field orientation="horizontal">
+          <Checkbox
+            id={`${id}-installed`}
+            checked={installed}
+            onCheckedChange={setInstalled}
+          />
+          <FieldLabel htmlFor={`${id}-installed`}>
+            Pins already installed
+          </FieldLabel>
+        </Field>
+        <FieldDescription>
+          {installed
+            ? "For a board flipped or put back on pins in holes cut before: nothing is cut, and the pins stand from the first operation."
+            : "The holes are cut first; the program then stops for the pins to be put in."}
+        </FieldDescription>
         <Button
           size="sm"
           disabled={!valid}
           onClick={() => {
-            if (add((target) => ({ ...newDowelHoles(target, pin), index: 0 })))
+            if (
+              add((target) => ({
+                ...newDowelHoles(target, pin, installed),
+                index: 0,
+              }))
+            )
               setOpen(false)
           }}
         >
-          Add dowel holes
+          {installed ? "Add dowel pins" : "Add dowel holes"}
         </Button>
       </PopoverContent>
     </Popover>
@@ -151,6 +173,7 @@ function AddStep({ plate, state }: { plate: Plate; state: PcbStepState }) {
           Add
         </Button>
       )
+    case "pins-installed":
     case "mask-applied":
       return null
     default:

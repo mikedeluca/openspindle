@@ -23,6 +23,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { setOperationRun, useSkippedOperations } from "@/app/job/run-selection"
 import { isSuppressed } from "@/domain/plate/active"
 import { operationLabel } from "@/domain/operations/operation-label"
+import { installsPins } from "@/domain/compile/dowel-keep-out"
 import type { Plate } from "@/domain/plate/plate"
 import { AxisLabel, AxisValue } from "@/components/workspace/axis-label"
 import { numberText } from "@/features/device/device-format"
@@ -763,6 +764,39 @@ function uploadedText(job: JobState): string {
 }
 
 /**
+ * The manual step after Dowel holes that cut their holes, when an operation follows that runs:
+ * the program stops there for the pins to be put in. Done once that operation runs.
+ */
+function InstallPinsItem({
+  stage,
+  next,
+}: {
+  stage: OperationStage
+  next: OperationStage | undefined
+}) {
+  if (
+    !installsPins(stage.operation) ||
+    stage.status === "skipped" ||
+    !next ||
+    next.status === "skipped"
+  )
+    return null
+  // Before the next operation starts it waits with it; once that runs, the pins are in.
+  let status: StageStatus = "done"
+  if (next.status === "pending" || next.status === "waiting")
+    status = next.status
+  return (
+    <li>
+      <StageItem
+        title="Install the dowel pins"
+        status={status}
+        description="The program stops after the dowel holes: put the pins in them, then Continue."
+      />
+    </li>
+  )
+}
+
+/**
  * Before Run: every operation the plate machines, in its order, as Run includes it (its stage)
  * or leaves it out.
  */
@@ -879,28 +913,31 @@ export function RunStageList({
       {prompt && current < 0 && <li>{prompt}</li>}
       {subject &&
         operations?.map((stage, index) => (
-          <li key={stage.operation.id}>
-            {index === current && prompt ? (
-              prompt
-            ) : (
-              <OperationItem
-                stage={stage}
-                subject={subject}
-                tools={tools}
-                settings={settings?.get(stage.operation.id)}
-                report={report}
-                included={
-                  choosable
-                    ? {
-                        checked: !skipped.has(stage.operation.id),
-                        onCheckedChange: (checked) =>
-                          setOperationRun(stage.operation.id, checked),
-                      }
-                    : undefined
-                }
-              />
-            )}
-          </li>
+          <Fragment key={stage.operation.id}>
+            <li>
+              {index === current && prompt ? (
+                prompt
+              ) : (
+                <OperationItem
+                  stage={stage}
+                  subject={subject}
+                  tools={tools}
+                  settings={settings?.get(stage.operation.id)}
+                  report={report}
+                  included={
+                    choosable
+                      ? {
+                          checked: !skipped.has(stage.operation.id),
+                          onCheckedChange: (checked) =>
+                            setOperationRun(stage.operation.id, checked),
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </li>
+            <InstallPinsItem stage={stage} next={operations[index + 1]} />
+          </Fragment>
         ))}
       <li>
         <FinishItem view={view} status={stages.finish} />

@@ -22,6 +22,7 @@ import {
   LockOpen,
   Pause,
   PencilLine,
+  Pin,
   Plus,
   Spline,
   SquareDashed,
@@ -57,9 +58,11 @@ import { isProgramFileName } from "@/app/workspace/import-files"
 import type { WorkspaceStore } from "@/app/workspace/store"
 import type { SectionKind } from "@/domain/compile/sections"
 import { isBedKind, isLocked } from "@/domain/fixtures/definitions"
+import { dowelPinsId } from "@/domain/compile/dowel-keep-out"
 import type { Operation } from "@/domain/operations/operation"
 import {
   METHOD_LABELS,
+  operationLabel,
   operationMethod,
 } from "@/domain/operations/operation-label"
 import { isSuppressed } from "@/domain/plate/active"
@@ -400,12 +403,13 @@ function FixturesRow(
   const { node, row } = props
   const { plate } = node
   const hidden = useHiddenFixtures()
-  // Those the 3D view draws: fixtures with a model.
-  const ids = node.subRows.flatMap((sub) =>
-    sub.kind === "fixture" && sub.instance.definition.model
+  // Those the 3D view draws: fixtures with a model, and dowel pins.
+  const ids = node.subRows.flatMap((sub) => {
+    if (sub.kind === "dowel-pins") return [dowelPinsId(sub.operation.id)]
+    return sub.kind === "fixture" && sub.instance.definition.model
       ? [sub.instance.id]
       : []
-  )
+  })
   const hiddenCount = ids.filter((id) =>
     hidden.has(fixtureKey(plate.id, id))
   ).length
@@ -562,6 +566,52 @@ function FixtureRow(
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={remove}>Remove</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/**
+ * A Dowel holes operation's pins among the fixtures: hide them in the 3D view, or select their
+ * operation, which is where they are edited and removed.
+ */
+function DowelPinsRow(
+  props: RowProps & { node: Extract<TreeRow, { kind: "dowel-pins" }> }
+) {
+  const { node, row } = props
+  const { plate, operation } = node
+  const id = dowelPinsId(operation.id)
+  const hidden = useHiddenFixtures().has(fixtureKey(plate.id, id))
+  const toggleHidden = () => setFixturesHidden(plate.id, [id], !hidden)
+  const select = () => props.onSelectOperation(plate.id, operation.id)
+  const title = node.installed
+    ? "Dowel pins already installed: they stand from the plate's first operation. Edit them in their operation."
+    : `Dowel pins, installed after ${operationLabel(operation)}: the program stops there for them. Edit them in that operation.`
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        className="data-popup-open:bg-sidebar-accent"
+        render={<RowFrame row={row} selected={false} />}
+      >
+        <span className="size-7 shrink-0" />
+        <IconAction
+          label={`${hidden ? "Show" : "Hide"} ${node.label} in the 3D view`}
+          onClick={toggleHidden}
+        >
+          {hidden ? <EyeOff /> : <Eye />}
+        </IconAction>
+        <RowButton active={false} title={title} onClick={select}>
+          <Pin />
+          <span className="truncate">{node.label}</span>
+        </RowButton>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={toggleHidden}>
+          {hidden ? "Show" : "Hide"}
+        </ContextMenuItem>
+        <ContextMenuItem onClick={select}>
+          Edit in its operation
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -1169,6 +1219,8 @@ export function TreeRowView(props: RowProps) {
       return <FixturesRow {...props} node={node} />
     case "fixture":
       return <FixtureRow {...props} node={node} />
+    case "dowel-pins":
+      return <DowelPinsRow {...props} node={node} />
     case "operations":
       return <OperationsRow {...props} node={node} />
     case "operation":

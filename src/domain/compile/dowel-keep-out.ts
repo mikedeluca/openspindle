@@ -25,6 +25,8 @@ export type PinZone = {
   readonly top: number
   /** The stock's top, work Z, where the pin comes out of it. */
   readonly stockTop: number
+  /** The stock's bottom, work Z, below which the pin goes into the spoilboard. */
+  readonly stockBottom: number
 }
 
 /** A move of an operation that goes into a pin's zone below its top, which lifting cannot fix. */
@@ -38,41 +40,88 @@ export type KeepOutCrossing = {
 }
 
 /**
- * The pins standing for each operation of a plate as it machines, by operation id: those whose
- * holes a Dowel holes operation before it cut. None without stock or a machine without pins.
+ * The Dowel pins on a plate: the pins of one Dowel holes operation, at its holes, with its pin
+ * diameter and height. They stand once its holes are cut and the pins put in, for the operations
+ * after it; or, when it says they are already installed, from the plate's first operation on.
+ * The plate tree lists them under Fixtures and the 3D view draws them; they are not a fixture
+ * instance of their own, but follow the operation: removing or suppressing it removes them.
+ */
+export type PinSet = {
+  readonly operationId: string
+  /** They stand from the plate's first operation, rather than after their operation. */
+  readonly installed: boolean
+  /** How deep they go below the stock's bottom, into the spoilboard, mm. */
+  readonly depth: number
+  readonly zones: readonly PinZone[]
+}
+
+/** How the plate tree and the 3D view name a Dowel holes operation's pins among the fixtures. */
+export const dowelPinsId = (operationId: string) => `dowel-pins:${operationId}`
+
+/** The plate's Dowel pins (`PinSet`), in its order. None without stock or a machine without pins. */
+export function standingPins(plate: Plate, kit: FixtureKit): PinSet[] {
+  const pins = kit.dowelPins
+  const z = stockWorkZ(plate.setup)
+  if (!pins || !z) return []
+  return plate.operations.flatMap((operation): PinSet[] => {
+    const { source } = operation
+    if (source.kind !== "dowel-holes" || !source.params.points.length) return []
+    const { params } = source
+    const pinTop = z.top + (params.pinHeight ?? pins.pinHeight)
+    return [
+      {
+        operationId: operation.id,
+        installed: params.installed === true,
+        depth: params.spoilboardDepth,
+        zones: params.points.map(({ x, y }, index): PinZone => ({
+          operationId: operation.id,
+          hole: index + 1,
+          x,
+          y,
+          pinRadius: dowelPinDiameter(params, pins) / 2,
+          margin: params.keepOutMargin ?? pins.keepOutMargin,
+          pinTop,
+          top: pinTop + pins.keepOutClearance,
+          stockTop: z.top,
+          stockBottom: z.bottom,
+        })),
+      },
+    ]
+  })
+}
+
+/**
+ * The pins standing for each operation of a plate as it machines, by operation id: the Dowel
+ * pins already installed, and those whose holes a Dowel holes operation before it cut.
  */
 export function pinZones(
   plate: Plate,
   kit: FixtureKit
 ): ReadonlyMap<string, readonly PinZone[]> {
-  const pins = kit.dowelPins
-  const z = stockWorkZ(plate.setup)
-  const zones = new Map<string, readonly PinZone[]>()
-  if (!pins || !z) return zones
-  let standing: PinZone[] = []
-  for (const operation of plate.operations) {
-    zones.set(operation.id, standing)
-    const { source } = operation
-    if (source.kind !== "dowel-holes") continue
-    const { params } = source
-    const pinTop = z.top + (params.pinHeight ?? pins.pinHeight)
-    standing = [
-      ...standing,
-      ...params.points.map(({ x, y }, index): PinZone => ({
-        operationId: operation.id,
-        hole: index + 1,
-        x,
-        y,
-        pinRadius: dowelPinDiameter(params, pins) / 2,
-        margin: params.keepOutMargin ?? pins.keepOutMargin,
-        pinTop,
-        top: pinTop + pins.keepOutClearance,
-        stockTop: z.top,
-      })),
-    ]
-  }
-  return zones
+  const sets = standingPins(plate, kit)
+  const order = new Map(plate.operations.map(({ id }, index) => [id, index]))
+  return new Map(
+    plate.operations.map((operation, index) => [
+      operation.id,
+      sets
+        .filter(
+          (set) =>
+            set.operationId !== operation.id &&
+            (set.installed || (order.get(set.operationId) ?? index) < index)
+        )
+        .flatMap(({ zones }) => zones),
+    ])
+  )
 }
+
+/**
+ * Whether the pins of a Dowel holes operation are put in during the plate's program: it cuts
+ * holes, and an operation follows it, before which the program stops for them.
+ */
+export const installsPins = (operation: Operation) =>
+  operation.source.kind === "dowel-holes" &&
+  !operation.source.params.installed &&
+  operation.source.params.points.length > 0
 
 /** A pin's zone as the 3D view marks it: from the stock's top to the pin's, on the bed. */
 export function pinPlace(plate: Plate, zone: PinZone): Place {

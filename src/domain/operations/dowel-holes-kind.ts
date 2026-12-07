@@ -5,6 +5,9 @@ import { fail, ok } from "../primitives"
 import { dowelHolesIssue, dowelHolesNc, stockWorkZ } from "./dowel-holes"
 import type { OperationKind } from "./kinds"
 
+/** What pins already standing contribute to the program: a note, and no move. */
+const INSTALLED_NC = "(Spinnvill dowel pins: already installed, nothing to cut)"
+
 /**
  * Dowel holes: NC generated from its parameters, the plate's stock and spoilboard and the
  * library cutter its tool number holds (`dowelHolesIssue` says what stops it).
@@ -14,10 +17,22 @@ export const dowelHolesKind: OperationKind<"dowel-holes"> = {
   label: "Dowel holes",
   verbatim: false,
   generated: true,
-  phase: () => "machining",
-  tools: ({ source }) => [source.tool],
+  // Pins already installed are part of the setup, and cut nothing.
+  phase: ({ source }) => (source.params.installed ? "setup" : "machining"),
+  tools: ({ source }) => (source.params.installed ? [] : [source.tool]),
   resolve: (operation, plate, { tools, kit }) => {
     const { source } = operation
+    if (source.params.installed) {
+      const issue = dowelHolesIssue(source.params, plate, kit, undefined)
+      if (issue)
+        return fail(
+          error("dowel-holes-invalid", `${operation.name}: ${issue.message}`, {
+            subject: operationSubject(operation.id),
+            fix: { kind: "edit-operation", operationId: operation.id },
+          })
+        )
+      return ok({ nc: INSTALLED_NC, policy: PLAIN_NC, reviewLines: [] })
+    }
     const number = operation.tools.find(
       (binding) => binding.local === source.tool
     )?.plate

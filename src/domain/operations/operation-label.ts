@@ -27,6 +27,8 @@ export function operationMethod(operation: Operation): OperationMethod | null {
   if (source.kind === "probing") return "probe"
   if (isLaserOperation(operation)) return "laser"
   if (source.kind === "file" || source.kind === "unsupported") return null
+  // Pins already installed cut nothing.
+  if (source.kind === "dowel-holes" && source.params.installed) return null
   if (source.kind !== "pcb") return "mill"
   const data = readData(source.data)
   if (!data) return "mill"

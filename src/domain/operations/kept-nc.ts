@@ -230,6 +230,7 @@ export function machiningPrograms(
     if (operation.source.kind === "dowel-holes") {
       // Without the library's cutter, the holes are where they plunge, to their diameter.
       const { params, tool } = operation.source
+      if (params.installed) return []
       const z = stockWorkZ(plate.setup)
       if (!z || !params.points.length) return [null]
       return [dowelHolesNc(params, tool, params.holeDiameter, z)]

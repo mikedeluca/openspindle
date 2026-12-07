@@ -64,7 +64,12 @@ function NumberRow({
   form: Form
   name: Exclude<
     keyof DowelHolesParams,
-    "points" | "mirrorAxis" | "pinDiameter" | "pinHeight" | "keepOutMargin"
+    | "points"
+    | "mirrorAxis"
+    | "pinDiameter"
+    | "pinHeight"
+    | "keepOutMargin"
+    | "installed"
   >
   label: string
   description: string
@@ -486,6 +491,18 @@ function PinFields({
     <FieldSet>
       <FieldLegend>Pins</FieldLegend>
       <FieldGroup className="gap-3">
+        <form.Field name="installed">
+          {(field) => (
+            <SwitchField
+              id={`${id}-installed`}
+              label="Pins already installed"
+              description="The pins already stand in holes cut before, as for a board flipped or put back on them: nothing is cut, and they stand from the plate's first operation. Off, the holes are cut and the program stops after them for the pins to be put in."
+              checked={field.state.value === true}
+              disabled={false}
+              onCheckedChange={(checked) => field.handleChange(checked)}
+            />
+          )}
+        </form.Field>
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {
             const pin = values.pinDiameter ?? Number.NaN

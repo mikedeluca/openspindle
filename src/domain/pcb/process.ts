@@ -14,6 +14,7 @@ import { drillMethod, operationGroup } from "./operation-settings"
 /** A step of making a PCB, in the order it is best made. */
 export type PcbStepId =
   | "pins"
+  | "pins-installed"
   | "height-map"
   | "copper"
   | "mask-applied"
@@ -43,6 +44,13 @@ export const PCB_PROCESS: readonly PcbStep[] = [
     label: "Alignment pins",
     description:
       "Dowel holes through the board into the spoilboard, so pins put it back where it was after the mask, or flipped.",
+  },
+  {
+    id: "pins-installed",
+    label: "Install the pins",
+    description:
+      "By hand: the program stops after the dowel holes for the pins to be put in, through the board into the spoilboard. Every operation after it keeps clear of them.",
+    manual: true,
   },
   {
     id: "height-map",

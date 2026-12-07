@@ -39,6 +39,12 @@ export const DowelHolesParamsSchema = z.object({
   pinHeight: z.number().min(0).max(100).optional(),
   /** How far from a standing pin the tool's edge keeps, mm; the machine's without. */
   keepOutMargin: z.number().min(0).max(50).optional(),
+  /**
+   * The pins already stand in holes cut before, as for a board flipped or put back on them: the
+   * operation cuts nothing, and its pins stand from the plate's first operation on. Absent is
+   * false: it cuts the holes, and the pins are put in after it (`standingPins`).
+   */
+  installed: z.boolean().optional(),
   /** How far below the stock's bottom the holes go, into the spoilboard. */
   spoilboardDepth: z.number().min(0).max(50),
   peck: z.number().min(0.05).max(10),
@@ -310,6 +316,8 @@ export function dowelHolesIssue(
   if (!height)
     return { message: "Set the plate's stock: the holes go through it." }
   if (!params.points.length) return { message: "Add the holes' positions." }
+  // Pins already standing are where they are: nothing is cut for them.
+  if (params.installed) return null
   const depth = height.top - height.bottom + params.spoilboardDepth
   if (params.holeDiameter < pins.minCutterDiameter)
     return {

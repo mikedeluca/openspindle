@@ -45,6 +45,16 @@ export type TreeRow =
       readonly kind: "fixture"
       readonly instance: FixtureInstance
     })
+  /**
+   * A Dowel holes operation's pins, among the fixtures: they follow the operation, which they are
+   * edited in (`standingPins`).
+   */
+  | (RowBase & {
+      readonly kind: "dowel-pins"
+      readonly operation: Operation
+      /** Already installed, rather than put in after the operation. */
+      readonly installed: boolean
+    })
   /** The plate's operations, in the order they run; `owner` is the plate's label. */
   | (RowBase & {
       readonly kind: "operations"
@@ -214,23 +224,45 @@ function fixturesRow(
   const placed = namedFixtures(
     plate.setup.fixtures.filter((instance) => instance.enabled)
   )
+  const pins = plate.operations.flatMap((operation): TreeRow[] => {
+    const { source } = operation
+    if (source.kind !== "dowel-holes" || !source.params.points.length) return []
+    const installed = source.params.installed === true
+    const name = installed
+      ? "Dowel pins"
+      : `Dowel pins · after ${operationLabel(operation)}`
+    return [
+      {
+        kind: "dowel-pins",
+        id: `dowel-pins:${plate.id}:${operation.id}`,
+        plate,
+        operation,
+        installed,
+        label: name,
+        search: `${search} ${name}`,
+        subRows: [],
+      },
+    ]
+  })
   return {
     kind: "fixtures",
     id: `fixtures:${plate.id}`,
     plate,
     owner,
-    count: placed.length,
+    count: placed.length + pins.length,
     label,
     search,
-    subRows: placed.map(({ instance, name }) => ({
-      kind: "fixture",
-      id: `fixture:${plate.id}:${instance.id}`,
-      plate,
-      instance,
-      label: name,
-      search: `${search} ${name}`,
-      subRows: [],
-    })),
+    subRows: placed
+      .map(({ instance, name }): TreeRow => ({
+        kind: "fixture",
+        id: `fixture:${plate.id}:${instance.id}`,
+        plate,
+        instance,
+        label: name,
+        search: `${search} ${name}`,
+        subRows: [],
+      }))
+      .concat(pins),
   }
 }
 

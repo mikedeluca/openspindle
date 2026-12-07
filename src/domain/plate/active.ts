@@ -56,7 +56,8 @@ export const skippedOperations = (
 
 /**
  * A plate as one Run machines it: as it machines (`activePlate`), and without the operations
- * `skipped` names either, which the plate itself keeps as they are. What that Run checks,
+ * `skipped` names either, which the plate itself keeps as they are; but Dowel holes it skips
+ * before an operation it runs stay, as pins already installed, so it keeps clear of them. What that Run checks,
  * previews, plays and sends. The same projection while the plate and the operations it skips
  * do not change, so what is cached per plate stays cached; `activePlate` while it skips none.
  */
@@ -67,11 +68,27 @@ export function runPlate(plate: Plate, skipped: ReadonlySet<string>): Plate {
   const cached = chosen.get(plate)
   if (cached?.key === key) return cached.plate
   const ids = new Set(key.split("\n"))
+  const last = plate.operations.reduce(
+    (found, operation, index) =>
+      !isSuppressed(operation) && !ids.has(operation.id) ? index : found,
+    -1
+  )
   const projection = activePlate({
     ...plate,
-    operations: plate.operations.map((operation) =>
-      ids.has(operation.id) ? { ...operation, suppressed: true } : operation
-    ),
+    operations: plate.operations.map((operation, index) => {
+      if (!ids.has(operation.id)) return operation
+      // Dowel holes left out before an operation that runs were cut before: their pins stand,
+      // and the Run keeps clear of them without stopping to put them in.
+      if (operation.source.kind === "dowel-holes" && index < last)
+        return {
+          ...operation,
+          source: {
+            ...operation.source,
+            params: { ...operation.source.params, installed: true },
+          },
+        }
+      return { ...operation, suppressed: true }
+    }),
   })
   chosen.set(plate, { key, plate: projection })
   return projection
