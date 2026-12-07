@@ -101,6 +101,18 @@ export function readLoops(program) {
   }
 }
 
+/** Whether a program feeds below Z0 anywhere, whatever form its moves take. */
+export function cutsBelowSurface(program) {
+  let z = Infinity
+  for (const line of program.split("\n")) {
+    const code = line.replace(/\(.*?\)/g, "")
+    const match = /Z(-?[\d.]+)/.exec(code)
+    if (match) z = Number(match[1])
+    if (/^G0?1\b/.test(code) && z < 0) return true
+  }
+  return false
+}
+
 /**
  * The openings the loops bound, each its outer path and the holes in it, in the order their
  * first loops come; `sign` is the direction pcb2gcode went round them (that of `areaD`).

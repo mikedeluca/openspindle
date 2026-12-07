@@ -17,7 +17,7 @@ import {
   LIMITS,
   MASK_COVERED_NOTE,
 } from "../../../src/domain/pcb/manifest.mjs"
-import { MASK_TRACE, maskProgram } from "./mask-paths.mjs"
+import { MASK_TRACE, cutsBelowSurface, maskProgram } from "./mask-paths.mjs"
 import { LASER_TRACE, laserProgram } from "./laser-paths.mjs"
 import { runProcess } from "./runtime.mjs"
 
@@ -554,10 +554,16 @@ export async function generate(
         if (isMask(role)) {
           laidOut = true
           const cleared = maskProgram(produced, parameters)
-          if (!cleared.program)
+          if (!cleared.program) {
+            // pcb2gcode's single pass plunges where it cuts: never run it in place of the rings.
+            if (!cleared.skipped.length && cutsBelowSurface(produced))
+              throw new Error(
+                `${names[role]}: Spinnvill could not read the openings in pcb2gcode's mask program, so it cannot lay out their passes.`
+              )
             throw new InputError(
               `No mask opening is wider than the ${millimetres(parameters.maskDiameter)} tool after the ${millimetres(parameters.maskInset)} pad inset: choose a narrower tool or a smaller pad inset.`
             )
+          }
           content = cleared.program
           const covered = coveredOpenings(cleared.skipped, parameters)
           if (covered) {
