@@ -184,19 +184,30 @@ function parse<TSchema extends z.ZodType>(
 const message = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback
 
+/** "part 2 of 3" for a program sent in parts, "the program" for one sent whole. */
+function partName(index: number, count: number): string {
+  if (count === 1) return "the program"
+  return `part ${index + 1} of ${count}`
+}
+
+/** What a job followed up after a lost connection did not receive. */
+const NOT_RECEIVED =
+  "What the machine reported while disconnected (faults, measurements, the lines it played) was not received."
+
 /** Why a job the connection was lost under cannot be followed again, from what the machine says. */
 function interruptedOutcome(
-  interrupted: { readonly phase: JobState["phase"] },
+  interrupted: InterruptedJob,
   playing: string | null,
   telemetry: Telemetry
 ): string {
+  const part = partName(interrupted.part, interrupted.tracker.parts.length)
   if (playing !== null)
-    return `When the connection came back, the machine was playing another file (${playing}), not this job's. How the job ended is unknown; check the machine and the part.`
+    return `When the connection came back, the machine was playing another file (${playing}), not ${part}'s. How the job ended is unknown; check the machine and the part.`
   if (telemetry.state === "Alarm" || telemetry.state === "Sleep")
-    return `When the connection came back, the machine was in ${telemetry.state} and no longer played the program: it may have been aborted meanwhile. Check the machine and the part.`
-  if (interrupted.phase === "finishing" || interrupted.phase === "cleaning")
-    return `The machine had played the program's last line when the connection was lost, and no longer played it when the connection came back (${telemetry.state}). Its end was not observed; check the part.`
-  return `When the connection came back, the machine no longer played the program (${telemetry.state}). Whether it finished or was stopped meanwhile is unknown; check the machine and the part.`
+    return `When the connection came back, the machine was in ${telemetry.state} and no longer played ${part}: it may have been aborted meanwhile. Check the machine and the part.`
+  if (interrupted.played)
+    return `The machine had played the last line of ${part} when the connection was lost, and no longer played it when the connection came back (${telemetry.state}). Its end was not observed; check the part.`
+  return `When the connection came back, the machine no longer played ${part} (${telemetry.state}). Whether it finished or was stopped meanwhile is unknown; check the machine and the part.`
 }
 
 export type ControllerOptions = {
@@ -227,8 +238,20 @@ type InterruptedJob = {
   readonly jobId: string
   /** The file of the part that played. */
   readonly path: string
-  /** The phase the job was in when the connection dropped. */
-  readonly phase: JobState["phase"]
+  /** The part followed: the one playing, or the one that completed before the next started. */
+  readonly part: number
+  /** The part had completed and the next had not been played. */
+  readonly completed: boolean
+  /** The part had played its last line (its done snapshot was seen), or completed. */
+  readonly played: boolean
+  readonly machine: string
+  readonly tracker: PartedCompletion
+  readonly running: RunningJob
+}
+
+/** A job a lost connection ended unverified with parts left, which Continue takes up. */
+type ResumableJob = {
+  readonly jobId: string
   readonly machine: string
   readonly tracker: PartedCompletion
   readonly running: RunningJob
@@ -281,6 +304,8 @@ export class MachineController {
    * machine still plays its file, else ended as unverified.
    */
   private interrupted: InterruptedJob | null = null
+  /** The job such a connection ended unverified with parts left to play, until Continue or Dismiss. */
+  private resumable: ResumableJob | null = null
   /** Connections on which the interrupted job was looked for. */
   private readonly reconciled = new WeakSet<MachineSession>()
   /** A dropped network connection is being made again; connecting or disconnecting ends it. */
@@ -1121,11 +1146,14 @@ export class MachineController {
       overdue: false,
       bedClean: null,
       error: null,
+      notes: [],
+      continueWith: null,
       startedAt: now,
       endedAt: null,
     }
     this.running = { request, program, bedCleanBefore: null }
     this.interrupted = null
+    this.resumable = null
     this.ports.journal?.begin(request, program, this.snapshot())
     this.publish()
     const runSession = this.session
@@ -1225,8 +1253,61 @@ export class MachineController {
     ) {
       this.job = null
       this.interrupted = null
+      this.resumable = null
       this.publish()
     }
+    return this.snapshot()
+  }
+
+  /**
+   * Plays the part after the one a lost connection left unknown, once the user has checked the
+   * machine: the job goes on as if that part had completed, through the same start as between
+   * parts (`continueParts`), and the parts after it follow as before.
+   */
+  continueJob(expectedJobId?: string): MachineSnapshot {
+    const resumable = this.resumable
+    const job = this.job
+    if (
+      !resumable ||
+      !job ||
+      job.id !== resumable.jobId ||
+      (expectedJobId !== undefined && expectedJobId !== job.id) ||
+      job.phase !== "unverified" ||
+      job.continueWith === null
+    )
+      throw new MachineError(
+        "refused",
+        "This job has no part left to continue with."
+      )
+    const device = this.session?.device
+    if (!device || machineId(device) !== resumable.machine)
+      throw new MachineError(
+        "refused",
+        "Connect to the machine the job ran on to continue it."
+      )
+    const telemetry = this.session?.store.telemetry
+    if (!telemetry)
+      throw new MachineError("refused", "Wait for the machine's status.")
+    this.admitNow({ key: "run" })
+    const { tracker, running } = resumable
+    const count = tracker.parts.length
+    if (!tracker.afterLoss())
+      throw new MachineError(
+        "refused",
+        "This job has no part left to continue with."
+      )
+    this.resumable = null
+    this.trace.record(
+      "note",
+      `Job ${job.id}: unverified → continued with part ${job.continueWith + 1} of ${count}`
+    )
+    this.followAgain(
+      tracker,
+      running,
+      job,
+      telemetry,
+      `Continued with ${partName(job.continueWith, count)} by the user after the connection was lost during ${partName(tracker.part, count)}, whose end is unknown. ${NOT_RECEIVED}`
+    )
     return this.snapshot()
   }
 
@@ -1552,9 +1633,11 @@ export class MachineController {
     const job = this.job
     const tracker = this.tracker
     const running = this.running
+    // A program streams, or a part completed and the next has not been played.
     if (
       !job ||
-      !tracker?.streaming ||
+      !tracker ||
+      isTerminalJobPhase(tracker.update.phase) ||
       !running ||
       running.request.id !== job.id ||
       running.program.probeCheck ||
@@ -1565,7 +1648,9 @@ export class MachineController {
     this.interrupted = {
       jobId: job.id,
       path: job.path,
-      phase: job.phase,
+      part: tracker.part,
+      completed: tracker.partOver,
+      played: tracker.partPlayed,
       machine: machineId(session.device),
       tracker,
       running,
@@ -1635,35 +1720,97 @@ export class MachineController {
       !telemetry
     )
       return
-    if (playing === interrupted.path) {
+    const { tracker, running } = interrupted
+    const count = tracker.parts.length
+    const part = partName(interrupted.part, count)
+    if (playing === interrupted.path && !interrupted.completed) {
       this.interrupted = null
       this.trace.record(
         "note",
         `Job ${job.id}: the machine still plays ${playing}; following it again`
       )
-      const { tracker, running } = interrupted
       tracker.reconnected()
-      this.tracker = tracker
-      this.running = running
-      this.job = { ...job, error: null, endedAt: null }
-      this.applyTracker(tracker.status(telemetry))
+      this.followAgain(
+        tracker,
+        running,
+        job,
+        telemetry,
+        `Connection lost during ${part} and made again while the machine still played it; followed again. ${NOT_RECEIVED}`
+      )
       return
     }
     // Another machine says nothing about this job's.
     if (!session.device || machineId(session.device) !== interrupted.machine)
       return
     this.interrupted = null
+    const halted = telemetry.state === "Alarm" || telemetry.state === "Sleep"
+    const next = tracker.nextPart
+    // Played to its last line, and nothing plays now: the part ended, unobserved; the next starts.
+    if (
+      playing === null &&
+      !halted &&
+      interrupted.played &&
+      next !== null &&
+      tracker.afterLoss()
+    ) {
+      this.trace.record(
+        "note",
+        `Job ${job.id}: ${part} had played its last line and no file plays; continuing with part ${next + 1}`
+      )
+      this.followAgain(
+        tracker,
+        running,
+        job,
+        telemetry,
+        `Connection lost after ${part} had played its last line; once connected again the machine played no file, so ${partName(next, count)} started as it would have. The end of ${part} was not observed. ${NOT_RECEIVED}`
+      )
+      return
+    }
+    // Not playing with parts left: the user may continue with the next once the machine is checked.
+    const continueWith = playing === null ? next : null
+    if (continueWith !== null)
+      this.resumable = {
+        jobId: job.id,
+        machine: interrupted.machine,
+        tracker,
+        running,
+      }
     this.trace.record(
       "note",
       `Job ${job.id}: lost → unverified (the machine plays ${playing ?? "no file"})`
     )
+    const outcome = interruptedOutcome(interrupted, playing, telemetry)
     this.job = {
       ...job,
       phase: "unverified",
       wait: null,
-      error: interruptedOutcome(interrupted, playing, telemetry),
+      continueWith,
+      error:
+        continueWith === null
+          ? outcome
+          : `${outcome} Continue with part ${continueWith + 1} plays the parts left from there.`,
     }
     this.publish()
+  }
+
+  /** Follows the job again with its tracker, noting in its record how and what was missed. */
+  private followAgain(
+    tracker: PartedCompletion,
+    running: RunningJob,
+    job: JobState,
+    telemetry: Telemetry,
+    note: string
+  ) {
+    this.tracker = tracker
+    this.running = running
+    this.job = {
+      ...job,
+      error: null,
+      endedAt: null,
+      continueWith: null,
+      notes: [...job.notes, note].slice(-20),
+    }
+    this.applyTracker(tracker.status(telemetry))
   }
 
   // ── Job tracking ───────────────────────────────────────────────────────

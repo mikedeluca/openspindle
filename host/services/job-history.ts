@@ -160,8 +160,8 @@ export class JobHistory implements HistoryStore, MachineJournal {
   }
   observe(snapshot: MachineSnapshot) {
     const job = snapshot.job
-    // A job lost with its connection is followed again when the machine still plays it, and
-    // otherwise ends unverified once connected again.
+    // A job lost with its connection is followed again, or goes on with its next part, once
+    // connected again, and otherwise ends unverified; Continue takes an unverified one up again.
     if (
       !this.current &&
       job &&
@@ -170,16 +170,16 @@ export class JobHistory implements HistoryStore, MachineJournal {
     ) {
       this.current = this.ended
       this.ended = null
-      if (!isTerminalJobPhase(job.phase)) {
-        this.current.summary.endedAt = null
-        this.current.summary.notes = [
-          ...this.current.summary.notes,
-          "Connected again while the machine still played the program; followed again.",
-        ].slice(-20)
-      }
+      if (!isTerminalJobPhase(job.phase)) this.current.summary.endedAt = null
     }
     const record = this.current
     if (!record || !job || record.summary.id !== job.id) return
+    // How the job was followed up after a lost connection, and what was not received.
+    const notes = job.notes.filter(
+      (note) => !record.summary.notes.includes(note)
+    )
+    if (notes.length)
+      record.summary.notes = [...record.summary.notes, ...notes].slice(-20)
     const now = Date.now(),
       elapsed = Math.max(0, now - this.lastAt)
     if (record.summary.phase === "running") record.summary.activeMs += elapsed
