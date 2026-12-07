@@ -20,6 +20,7 @@ import type { FixtureKit } from "../fixtures/fixture-kit"
 import { entersSetterClearance } from "../fixtures/makera-z1/setter-clearance"
 import { toolSetterClearance } from "../fixtures/makera-z1/design-rules"
 import { toolSetterPlacement } from "../fixtures/makera-z1/tool-setter-placement"
+import { setupViolations } from "./setup-rules"
 import { keptNcContext, kindOf } from "../operations/kinds"
 import type { Operation } from "../operations/operation"
 import { ownLine } from "../operations/toolpath-parts"
@@ -586,6 +587,11 @@ export function checkDesignRules(
     )
   const programs = programViolations(plate, compiled, settings)
   const setter = toolSetterViolation(plate, compiled, settings, library)
+  // The setup's own problems, and the tool setter's, whatever the moves.
+  const fixed = [
+    ...setupViolations(plate, settings),
+    ...(setter ? [setter] : []),
+  ]
   const checked = new Set(
     compiled.spans
       .filter((span) => span.bodyStartLine <= span.endLine)
@@ -599,7 +605,7 @@ export function checkDesignRules(
   if (compiled.mode === "empty") {
     notes.push("No moves are checked: the plate has no program.")
     return {
-      violations: sorted(setter ? [...programs, setter] : programs),
+      violations: sorted([...programs, ...fixed]),
       notes,
     }
   }
@@ -607,7 +613,7 @@ export function checkDesignRules(
   if (!region) {
     notes.push("No moves are checked: the plate has no stock and nothing cuts.")
     return {
-      violations: sorted(setter ? [...programs, setter] : programs),
+      violations: sorted([...programs, ...fixed]),
       notes,
     }
   }
@@ -669,7 +675,7 @@ export function checkDesignRules(
     }
   })
   return {
-    violations: sorted([...moves, ...programs, ...(setter ? [setter] : [])]),
+    violations: sorted([...moves, ...programs, ...fixed]),
     notes,
   }
 }
