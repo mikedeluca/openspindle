@@ -14,7 +14,17 @@ import {
 import type { Operation } from "@/domain/operations/operation"
 import type { Plate } from "@/domain/plate/plate"
 import { useSkippedOperations } from "@/app/job/run-selection"
-import { firstToolChange } from "@/machine/contract"
+import {
+  heightMapLost,
+  resumeIssue,
+  resumePlate,
+  resumeProgram,
+  useResumeRequest,
+} from "@/app/job/resume"
+import type { ResumeRequest } from "@/app/job/resume"
+import { machineProgram } from "@/app/workspace/machine-program"
+import type { ViewerGhost } from "@/components/workspace/viewer/viewer-input"
+import { firstToolChange, isHeightCompensationOff } from "@/machine/contract"
 import { useFreshTelemetry } from "@/platform/machine"
 import {
   Empty,
@@ -60,6 +70,7 @@ import { useJobTimeline } from "./use-job-timeline"
 import type { JobTimeline } from "./use-job-timeline"
 import { useJobView } from "./use-job-view"
 import { JobZProbeOption } from "./job-z-probe-option"
+import { ResumeCard } from "./resume-card"
 import { zJobIssue } from "./z-probe-job"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 
@@ -73,6 +84,8 @@ function JobPanel({
   check,
   source,
   skipped,
+  resume,
+  timeline,
 }: {
   view: JobView
   subject: JobSubject | null
@@ -81,6 +94,9 @@ function JobPanel({
   source: Plate | null
   /** The operations the plate machines that Run leaves out. */
   skipped: readonly Operation[]
+  /** The resume of a job being prepared, which Run sends instead of the plate. */
+  resume: ResumeRequest | null
+  timeline: JobTimeline
 }) {
   const actions = useJobActions()
   const calibrationRun = useCalibrationRunRecord()
@@ -103,15 +119,28 @@ function JobPanel({
     view.kind === "idle" && firstTool !== null && held === firstTool
   const keptTool = keepable && keep ? firstTool : null
   const idle = view.kind === "idle"
+  const telemetry = useFreshTelemetry()
+  const lost = resume
+    ? heightMapLost(
+        resume.outcome,
+        !telemetry || isHeightCompensationOff(telemetry)
+      )
+    : false
+  const resumePlateNow = useWorkspace((state) =>
+    resume
+      ? state.plates.find((plate) => plate.id === resume.plate.id)
+      : undefined
+  )
   const checklist = useRunChecklist(
     subject?.plate ?? null,
     subject?.compiled ?? null,
     check,
-    idle ? skipped : [],
-    idle && source ? source.operations.filter(isSuppressed) : []
+    idle && !resume ? skipped : [],
+    idle && !resume && source ? source.operations.filter(isSuppressed) : []
   )
   const run: MachineAction = {
     reason:
+      (resume && resumeIssue(resume, lost)) ??
       checklist.blocker ??
       (subject?.plate.setup.probeBeforeRun
         ? zJobIssue(
@@ -147,6 +176,14 @@ function JobPanel({
         <div className="flex flex-col gap-3 p-3">
           <JobSummary view={view} subject={subject} />
           <JobLiveControls />
+          {resume && (
+            <ResumeCard
+              request={resume}
+              timeline={timeline}
+              lost={lost}
+              current={resumePlateNow}
+            />
+          )}
           {view.kind === "idle" && subject && (
             <JobZProbeOption plate={subject.plate} />
           )}
@@ -171,7 +208,7 @@ function JobPanel({
               }
               actions={actions}
               checklist={checklist}
-              choosable={idle ? source : null}
+              choosable={idle && !resume ? source : null}
               parts={Math.max(1, preparedProgram(check)?.parts.length ?? 1)}
             />
           )}
@@ -270,7 +307,37 @@ export function JobPage({
         : null,
     [runnable, selectedCompiled]
   )
-  const subject = jobSubject(view, selected)
+  // A resume being prepared replaces the selected plate while no job is on show: the job's
+  // program to choose where to resume on, then the resume program Run sends.
+  const request = useResumeRequest()
+  const resume = view.kind === "idle" ? request : null
+  const workspacePlates = useWorkspace((state) => state.plates)
+  const resuming = useMemo(() => {
+    if (!resume) return null
+    const plate = resumePlate(
+      resume,
+      workspacePlates.find((item) => item.id === resume.plate.id)
+    )
+    const original: JobSubject = {
+      plate,
+      compiled: resume.original,
+      tools: resume.tools,
+    }
+    if (resume.stage === "choose")
+      return { subject: original, line: resume.line, ghost: null }
+    const program = resumeProgram(resume)
+    if (!program.ok)
+      return { subject: original, line: resume.line, ghost: null }
+    const { compiled, resumeLine, skipped: left } = program.value
+    // What the job already did, drawn faint where it was.
+    const ghost: ViewerGhost | null = left && {
+      operationId: "resume-skipped",
+      program: machineProgram(plate, resume.original.program),
+      lines: [left],
+    }
+    return { subject: { ...original, compiled }, line: resumeLine, ghost }
+  }, [resume, workspacePlates])
+  const subject = jobSubject(view, resuming?.subject ?? selected)
   const check = useCompiledProgramCheck(subject?.compiled ?? null)
   const timeline = useJobTimeline(subject, followTarget(view))
   const prediction = useCutPrediction(subject)
@@ -287,6 +354,12 @@ export function JobPage({
     seekLine(requestedLine)
     onRequestedLineShown()
   }, [requestedLine])
+  // A resume shows where it starts: on the job's program to choose it, then on its own.
+  const resumeKey =
+    resume && resuming ? `${resume.stage}:${resuming.line}` : null
+  useEffect(() => {
+    if (resuming) seekLine(resuming.line)
+  }, [resumeKey])
 
   return (
     <ResizablePanelGroup
@@ -308,6 +381,8 @@ export function JobPage({
           check={check}
           source={selectedPlate}
           skipped={skipped}
+          resume={resume}
+          timeline={timeline}
         />
       </ResizablePanel>
       <ResizableHandle withHandle aria-label="Resize job panel" />
@@ -316,7 +391,11 @@ export function JobPage({
           className="relative flex h-full min-h-0 min-w-0 flex-col"
           aria-label="Job preview"
         >
-          <JobViewer shown={subject} frames={timeline.frames} />
+          <JobViewer
+            shown={subject}
+            frames={timeline.frames}
+            ghost={resuming?.ghost ?? null}
+          />
           <JobTimelineBar
             timeline={timeline}
             details={
