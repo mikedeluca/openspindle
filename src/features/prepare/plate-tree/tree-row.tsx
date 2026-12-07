@@ -136,7 +136,7 @@ function RowFrame({
     <div
       {...props}
       className={cn(
-        "flex h-full items-center gap-1 rounded-md pr-1",
+        "group/row flex h-full items-center gap-1 rounded-md pr-1",
         INDENT[Math.min(row.depth, INDENT.length - 1)],
         className
       )}
@@ -228,14 +228,38 @@ function IconAction({
   )
 }
 
+/** A small badge after an operation's name, so the name keeps the row's width. */
+const COMPACT_BADGE = "h-4 shrink-0 px-1 text-[0.625rem] font-normal"
+
 /** How an operation works the stock, as a small badge after its name; none for an NC program. */
 function MethodBadge({ operation }: { operation: Operation }) {
   const method = operationMethod(operation)
   if (!method) return null
   return (
-    <Badge variant="secondary" className="ml-auto shrink-0">
+    <Badge variant="outline" className={COMPACT_BADGE}>
       {METHOD_LABELS[method]}
     </Badge>
+  )
+}
+
+/** Shown while the row is hovered, holds focus, is selected or has a menu open. */
+const SHOWN_ACTIONS =
+  "group-hover/row:max-w-60 group-hover/row:opacity-100 group-focus-within/row:max-w-60 group-focus-within/row:opacity-100 group-aria-selected/row:max-w-60 group-aria-selected/row:opacity-100 group-data-popup-open/row:max-w-60 group-data-popup-open/row:opacity-100 has-data-popup-open:max-w-60 has-data-popup-open:opacity-100"
+
+/**
+ * A row's action buttons, collapsed until the row is hovered, focused or selected, so its name
+ * has the width. Collapsed, they stay in the tab order: focusing one shows them.
+ */
+function RowActions({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "flex max-w-0 shrink-0 items-center gap-1 overflow-hidden opacity-0 transition-opacity",
+        SHOWN_ACTIONS
+      )}
+    >
+      {children}
+    </span>
   )
 }
 
@@ -933,14 +957,19 @@ function OperationRow(
           }}
         >
           <Icon className={cn(suppressed && SUPPRESSED)} />
-          <span className={cn("truncate", suppressed && SUPPRESSED)}>
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-left",
+              suppressed && "text-muted-foreground"
+            )}
+          >
             {node.label}
           </span>
           <MethodBadge operation={operation} />
           {suppressed && (
             <Badge
               variant="outline"
-              className="shrink-0"
+              className={cn(COMPACT_BADGE, "text-muted-foreground")}
               title="Suppressed: Run leaves it out"
             >
               Off
@@ -948,41 +977,43 @@ function OperationRow(
           )}
         </RowButton>
         <ErrorCount count={node.errors} />
-        <RunOperationMenu
-          plate={plate}
-          operation={operation}
-          label={node.label}
-          compact
-        />
-        <IconAction
-          label={`Move ${node.label} up`}
-          disabled={node.index === 0}
-          onClick={() => move(node.index - 1)}
-        >
-          <ArrowUp />
-        </IconAction>
-        <IconAction
-          label={`Move ${node.label} down`}
-          disabled={node.index === node.count - 1}
-          onClick={() => move(node.index + 1)}
-        >
-          <ArrowDown />
-        </IconAction>
-        <IconAction
-          label={`View source of ${node.label}`}
-          onClick={() =>
-            openDialog({
-              kind: "source",
-              plateId: plate.id,
-              operationId: operation.id,
-            })
-          }
-        >
-          <FileCode2 />
-        </IconAction>
-        <IconAction label={`Remove ${node.label}`} onClick={remove}>
-          <X />
-        </IconAction>
+        <RowActions>
+          <RunOperationMenu
+            plate={plate}
+            operation={operation}
+            label={node.label}
+            compact
+          />
+          <IconAction
+            label={`Move ${node.label} up`}
+            disabled={node.index === 0}
+            onClick={() => move(node.index - 1)}
+          >
+            <ArrowUp />
+          </IconAction>
+          <IconAction
+            label={`Move ${node.label} down`}
+            disabled={node.index === node.count - 1}
+            onClick={() => move(node.index + 1)}
+          >
+            <ArrowDown />
+          </IconAction>
+          <IconAction
+            label={`View source of ${node.label}`}
+            onClick={() =>
+              openDialog({
+                kind: "source",
+                plateId: plate.id,
+                operationId: operation.id,
+              })
+            }
+          >
+            <FileCode2 />
+          </IconAction>
+          <IconAction label={`Remove ${node.label}`} onClick={remove}>
+            <X />
+          </IconAction>
+        </RowActions>
       </ContextMenuTrigger>
       <ContextMenuContent>
         <OperationMenu

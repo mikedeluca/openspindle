@@ -162,7 +162,9 @@ function StageItem({
           ) : (
             <Spinner className="size-4 shrink-0" aria-hidden />
           )}
-          <span className="truncate">{title}</span>
+          <span className="truncate" title={title}>
+            {title}
+          </span>
         </CardTitle>
         <CardAction className="text-muted-foreground">
           <StageStatusAction title={title} label={label} included={included} />
