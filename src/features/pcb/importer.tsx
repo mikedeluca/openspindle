@@ -194,7 +194,10 @@ export function ImporterView({
   if (plate)
     target = `Add operations to ${plateLabel(plate, plates.indexOf(plate))} · ${plate.setup.stock?.name ?? "No stock assigned"}`
 
+  // The workspace's own drop overlay stays hidden over this zone, which takes the files.
   const drop = {
+    onDragEnter: (event: DragEvent) => event.stopPropagation(),
+    onDragLeave: (event: DragEvent) => event.stopPropagation(),
     onDragOver: (event: DragEvent) => {
       event.preventDefault()
       event.stopPropagation()
