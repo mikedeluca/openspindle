@@ -567,6 +567,45 @@ export function createPreset(
   }
 }
 
+/** A preset's speeds (rpm), which a spindle takes as whole revolutions per minute. */
+const PRESET_SPEEDS = ["rpm", "rampRpm"] as const
+/** A preset's feeds (mm/min), which a program writes to a tenth of a millimetre per minute. */
+const PRESET_FEEDS = [
+  "feedRate",
+  "plungeFeed",
+  "rampFeed",
+  "leadInFeed",
+  "leadOutFeed",
+  "transitionFeed",
+  "retractFeed",
+] as const
+
+const roundTo = (value: number | null, places: number) =>
+  value === null ? null : Number(value.toFixed(places))
+
+/**
+ * A preset with its speeds in whole rpm and its feeds to 0.1 mm/min: libraries derived from a
+ * surface speed (Fusion's) hold values such as 11962.235905410247 rpm. The same preset when it
+ * has nothing to round.
+ */
+export function roundedPreset(preset: CuttingPreset): CuttingPreset {
+  const next = { ...preset }
+  for (const key of PRESET_SPEEDS) next[key] = roundTo(preset[key], 0)
+  for (const key of PRESET_FEEDS) next[key] = roundTo(preset[key], 1)
+  const changed = [...PRESET_SPEEDS, ...PRESET_FEEDS].some(
+    (key) => next[key] !== preset[key]
+  )
+  return changed ? next : preset
+}
+
+/** A tool with its presets rounded (`roundedPreset`); the same tool when none changes. */
+export function withRoundedPresets(tool: Tool): Tool {
+  const presets = tool.presets.map(roundedPreset)
+  return presets.some((preset, index) => preset !== tool.presets[index])
+    ? { ...tool, presets }
+    : tool
+}
+
 /** A holder with nothing known about it yet. */
 export function createHolder(): ToolHolder {
   return {

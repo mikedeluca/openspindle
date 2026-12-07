@@ -173,6 +173,17 @@ export function preferredPreset(
  */
 export const SPRING_MASK_DEPTH = -0.05
 
+/**
+ * A spring-loaded mask tool's speed (rpm), feed and plunge (mm/min) without a preset's: Makera's
+ * speeds and feeds for its 0.3 mm 30° solder mask removal tool on PCB. Its DOC of 0.2 mm is the
+ * spring's travel, not a depth: the depth stays `SPRING_MASK_DEPTH`.
+ */
+export const SPRING_MASK_CUTTING = {
+  maskSpeed: 6000,
+  maskFeed: 400,
+  maskVertfeed: 200,
+} as const
+
 /** Whether a mask operation's tool is spring-loaded (floating), riding the board's surface. */
 export const isSpringMounted = (values: Values) => values.maskMount === "spring"
 
@@ -300,13 +311,16 @@ export function toolValues(
     const depth = edits.zwork as string | boolean | undefined
     put("millDiameter", cuttingDiameter(tool, depth ?? values.zwork))
   } else if (kind === "mask") {
-    // Scraping mask is gentle: without a preset's values it starts at the mask's own.
-    put("maskFeed", preset?.feedRate ?? defaultOf("maskFeed"))
-    put("maskVertfeed", preset?.plungeFeed ?? defaultOf("maskVertfeed"))
-    put("maskSpeed", preset?.rpm ?? defaultOf("maskSpeed"))
+    // Scraping mask is gentle: without a preset's values it starts at the mask's own, or a
+    // spring-loaded tool's.
+    const spring = isSpringMounted(edits)
+    const fallback = (id: keyof typeof SPRING_MASK_CUTTING) =>
+      spring ? SPRING_MASK_CUTTING[id] : defaultOf(id)
+    put("maskFeed", preset?.feedRate ?? fallback("maskFeed"))
+    put("maskVertfeed", preset?.plungeFeed ?? fallback("maskVertfeed"))
+    put("maskSpeed", preset?.rpm ?? fallback("maskSpeed"))
     // Mask depth is the mask's own, never a copper preset's stepdown: just through the mask
     // for a rigid tool, a slight preload for a spring-loaded one, which cuts its tip's width.
-    const spring = isSpringMounted(edits)
     put("maskDepth", spring ? SPRING_MASK_DEPTH : defaultOf("maskDepth"))
     const depth = edits.maskDepth as string | boolean | undefined
     put(
