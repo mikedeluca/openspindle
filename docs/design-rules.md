@@ -85,14 +85,15 @@ Hovering a rule's name in the settings says why.
 
 ## PCB checks
 
-PCB operations ([PCB](pcb.md)) are also checked outside the project's rules, as diagnostics in the operation inspector and the Run checklist, each a warning with a quick fix:
+PCB operations ([PCB](pcb.md)) are also checked outside the project's rules, as diagnostics in the operation inspector and the Run checklist, each with a quick fix. `pcb/same-side` is an error, which keeps Run from starting; the others are warnings. The two side checks concern the board as a whole, so **Check design rules** lists them too, `pcb/same-side` with **Align**:
 
-| Check                                                                                                                        | Id                  | Where                     | Quick fix                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------- | ----------------------------------------------------------------------------- |
-| A file's coordinates show it was not plotted from the board's bottom-left corner, or not from the same origin as the outline | `pcb/plot-origin`   | Prepare, Run checklist    | Edit                                                                          |
-| The board's cuts reach beyond the stock                                                                                      | `pcb/outside-stock` | Prepare, Run checklist    | Edit                                                                          |
-| An operation machines from another side, or mirrors about another X, than the plate's copper                                 | `pcb/same-side`     | Prepare, Run checklist    | Align (a drill or outline, or the flip axis on the same side); otherwise Edit |
-| Copper isolation without a height map: the plate probes none and the connected machine applies none                          | `pcb/height-map`    | Run checklist (connected) | Add height map                                                                |
+| Check                                                                                                                            | Id                     | Where                                      | Quick fix                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
+| A file's coordinates show it was not plotted from the board's bottom-left corner, or not from the same origin as the outline     | `pcb/plot-origin`      | Prepare, Run checklist                     | Edit                                                                          |
+| The board's cuts reach beyond the stock                                                                                          | `pcb/outside-stock`    | Prepare, Run checklist                     | Edit                                                                          |
+| A drill file or the outline machines from another side, or an operation mirrors about another X, than the plate's copper (error) | `pcb/same-side`        | Prepare, Check design rules, Run checklist | Align (a drill or outline, or the flip axis on the same side); otherwise Edit |
+| A layer of the other side than the plate's copper, such as a front silkscreen with back copper, is not suppressed                | `pcb/other-side-layer` | Prepare, Check design rules, Run checklist | Edit                                                                          |
+| Copper isolation without a height map: the plate probes none and the connected machine applies none                              | `pcb/height-map`       | Run checklist (connected)                  | Add height map                                                                |
 
 ## Vacuum bed hold-down
 
