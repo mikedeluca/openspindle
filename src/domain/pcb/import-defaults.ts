@@ -205,8 +205,9 @@ export type ImportedFile = {
  *   and a layer of the front (Front mask) starts suppressed: a plate machines one side.
  * - Every back-side operation flips about the same X: the axis the plate's back-side operations
  *   set, else the middle of the board outline, so the flipped board stays on the blank.
- * - Each takes a library tool for what it cuts (`defaultTool`), with its PCB preset, else its
- *   preset for the stock's material.
+ * - Each takes a library tool for what it cuts (`defaultTool`), with its PCB preset, else for an
+ *   outline or Mill drill end mill without one Spinnvill's values for its cutter
+ *   (`cutterPreset`), else its preset for the stock's material.
  */
 export function importDefaults(
   imported: readonly PCBOperationData[],
@@ -234,7 +235,9 @@ export function importDefaults(
       ? {
           ...placed,
           toolId: tool.id,
-          presetId: preferredPreset(tool, stockMaterial)?.id ?? "",
+          presetId:
+            preferredPreset(tool, stockMaterial, role, drillMethod(placed))
+              ?.id ?? "",
         }
       : placed
     const opposite = copper !== null && side !== null && side !== copper
