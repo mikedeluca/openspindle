@@ -212,6 +212,10 @@ function useAddHeightMap() {
       return
     }
     selection.selectOperation(plateId, added.operation.id)
+  }
+}
+
+/**
  * A grid or touch-off placed over its plate's work area, as Fit grid and Center place them in its
  * settings; null for another operation, a strategy the machine does not support, or a plate
  * without anchors. A string says why there is no work area to place it over.
