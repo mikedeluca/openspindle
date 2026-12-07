@@ -12,11 +12,11 @@ import { heightMapIndex } from "@/domain/pcb/rules"
 import { withSide } from "@/domain/pcb/sides"
 import type { ProbingSource } from "@/domain/operations/operation"
 import { placementAnchors } from "@/domain/probing/placement"
-import { methodSpecs } from "@/domain/probing/strategies"
 import { fitGrid } from "@/domain/probing/tasks/grid/fit"
 import { centerTouchOff } from "@/domain/probing/tasks/touch-off/fit"
 import type { Plate } from "@/domain/plate/plate"
 import {
+  methodSpecs,
   strategyBlocked,
   strategyById,
   strategyUnsupported,
