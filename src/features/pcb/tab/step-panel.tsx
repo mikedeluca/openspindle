@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useWorkspace } from "@/app/workspace/workspace-context"
 import { formatMillimetres } from "@/domain/geometry/millimetres"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
 import { holeDiameters } from "@/domain/pcb/excellon"
@@ -72,12 +73,13 @@ function ManualStep({ step }: { step: PcbTabStepId }) {
 
 /** How each hole size of a step's holes is made: drilled, or circled by an end mill too thin. */
 function HoleSizes({ operations }: { operations: readonly Operation[] }) {
+  const tools = useWorkspace((state) => state.tools)
   const rows = operations.flatMap((operation) => {
     const { source } = operation
     if (source.kind !== "pcb") return []
     const data = readData(source.data)
     if (!data) return []
-    const cutter = millDrillCutter(operation)
+    const cutter = millDrillCutter(operation, tools)
     return holeDiameters(data.file.content).map((hole) => ({
       key: `${operation.id}:${hole}`,
       operation: operationLabel(operation),

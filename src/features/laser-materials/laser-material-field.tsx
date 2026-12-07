@@ -15,10 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { referenceLaserMaterials } from "@/app/workspace/defaults"
 import { newId } from "@/domain/primitives"
 import {
   createLaserMaterial,
   materialsFor,
+  missingSeeds,
   modifiedFrom,
   refOf,
   settingsLabel,
@@ -33,9 +35,11 @@ import type {
 import { LaserMaterialDialog } from "./laser-material-dialog"
 
 /**
- * A laser operation's Material: the library's materials for its purpose and laser. Choosing one
- * applies its settings (`onApply`); the operation then says which it came from, and once its
- * settings are edited, that they are modified, with Update material and Save as new material.
+ * A laser operation's Material: the library's materials for its purpose and laser, then the
+ * reference materials the library lacks (`missingSeeds`), which choosing saves to the library.
+ * Choosing one applies its settings (`onApply`); the operation then says which it came from, and
+ * once its settings are edited, that they are modified, with Update material and Save as new
+ * material.
  */
 export function LaserMaterialField({
   purpose,
@@ -64,7 +68,14 @@ export function LaserMaterialField({
   const library = useWorkspace((state) => state.laserMaterials)
   const tools = useWorkspace((state) => state.tools)
   const [saving, setSaving] = useState<LaserMaterial | null>(null)
-  const options = materialsFor(library, purpose, laserId)
+  const options = [
+    ...materialsFor(library, purpose, laserId),
+    ...materialsFor(
+      missingSeeds(library, referenceLaserMaterials(), tools),
+      purpose,
+      laserId
+    ),
+  ]
   const inLibrary = linked
     ? library.find((material) => material.id === linked.id)
     : undefined
@@ -124,7 +135,11 @@ export function LaserMaterialField({
         disabled={disabled}
         onValueChange={(value) => {
           const material = options.find((item) => item.id === value)
-          if (material) onApply(material)
+          if (!material) return
+          const saved = library.some((item) => item.id === material.id)
+          // A reference material the library lacks is saved to it once chosen.
+          if (!saved && !dispatch([...library, material])) return
+          onApply(material)
         }}
       >
         <SelectTrigger id={`${id}-material`} className="w-full">

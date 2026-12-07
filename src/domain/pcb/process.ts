@@ -7,8 +7,8 @@ import type { Plate } from "../plate/plate"
 import { editOperation } from "../rules/diagnostics"
 import type { OperationRuleSubject, StageRule } from "../rules/stages"
 import { holeDiameters } from "./excellon"
+import type { Tool } from "../tools/tool"
 import { STURDY_CUTTER, holeTooWideForCutter } from "./import-defaults"
-import { parameters } from "./manifest.mjs"
 import { readData } from "./operation-data"
 import { drillMethod, operationGroup } from "./operation-settings"
 
@@ -313,35 +313,37 @@ const heightMapFirst: StageRule<"operation"> = {
   fixes: editOperation,
 }
 
-/** The default end mill diameter of Mill drill, mm. */
-const DEFAULT_MILLDRILL = (() => {
-  const field = parameters.find(({ id }) => id === "milldrillDiameter")
-  return field?.type === "number" ? field.default : 0
-})()
-
-/** The end mill a Mill drill operation circles its holes with, mm; null for any other. */
-export function millDrillCutter(operation: Operation): number | null {
+/**
+ * The end mill a Mill drill operation circles its holes with, mm: the diameter it was generated
+ * with or set to, else that of its library tool, which generating it takes. Null for any other
+ * operation, or when neither says.
+ */
+export function millDrillCutter(
+  operation: Operation,
+  tools: readonly Tool[]
+): number | null {
   const { source } = operation
   if (source.kind !== "pcb" || pcbStepOf(operation) !== "holes") return null
   const data = readData(source.data)
   if (!data || drillMethod(data) !== "mill") return null
   const values = data.generatedValues ?? data.values
   const chosen = Number(values.milldrillDiameter)
-  const cutter = chosen > 0 ? chosen : DEFAULT_MILLDRILL
-  return cutter > 0 ? cutter : null
+  if (chosen > 0) return chosen
+  const diameter = tools.find((tool) => tool.id === data.toolId)?.diameter
+  return diameter != null && diameter > 0 ? diameter : null
 }
 
 /** Whether a hole is too wide for the end mill circling it, as an import chooses mills by. */
 export { holeTooWideForCutter }
 
 /**
- * A Mill drill operation's widest hole and end mill, mm, where the hole is too wide for it
- * (`holeTooWideForCutter`). Null for any other.
+ * A Mill drill operation's widest hole and end mill (`millDrillCutter`), mm, where the hole is
+ * too wide for it (`holeTooWideForCutter`). Null for any other.
  */
 function wideMilledHole(
   subject: OperationRuleSubject
 ): { readonly hole: number; readonly cutter: number } | null {
-  const cutter = millDrillCutter(subject.operation)
+  const cutter = millDrillCutter(subject.operation, subject.tools)
   const { source } = subject.operation
   if (cutter === null || source.kind !== "pcb") return null
   const data = readData(source.data)
