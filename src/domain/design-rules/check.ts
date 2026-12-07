@@ -817,7 +817,8 @@ function programViolations(
 function boardViolations(
   plate: Plate,
   compiled: CompiledPlate,
-  settings: RuleSettings
+  settings: RuleSettings,
+  library: readonly Tool[]
 ): DesignRuleViolation[] {
   const kit = kitForPlate(plate)
   const subjects = plate.operations.map((operation) => ({
@@ -825,6 +826,7 @@ function boardViolations(
     plate,
     kit,
     compiled,
+    tools: library,
   }))
   return runRules(PCB_SIDE_RULES, subjects, {
     settings,
@@ -885,7 +887,7 @@ export function checkDesignRules(
     ...workholdingViolations(plate, compiled, settings, library),
     ...programViolations(plate, compiled, settings),
     // The board's own problems (holes or outline off its copper's side), whatever the moves.
-    ...boardViolations(plate, compiled, settings),
+    ...boardViolations(plate, compiled, settings, library),
   ]
   const setter = toolSetterViolation(plate, compiled, settings, library)
   const workArea = workAreaViolation(plate, compiled, settings)
