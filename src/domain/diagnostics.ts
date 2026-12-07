@@ -22,6 +22,10 @@ export type QuickFix =
     }
   /** Adds a Height map probing operation before the plate's copper isolation. */
   | { readonly kind: "add-height-map" }
+  /** Sizes a height grid to the plate's work area and starts it at its lower-left corner. */
+  | { readonly kind: "fit-grid"; readonly operationId: string }
+  /** Moves a touch-off's point to the middle of the plate's work area. */
+  | { readonly kind: "center-touch-off"; readonly operationId: string }
   /** Changes an operation's NC as one of its machine's program rules offers (`ProgramFix`). */
   | {
       readonly kind: "resolve-rule"
