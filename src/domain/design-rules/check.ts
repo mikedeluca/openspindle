@@ -33,7 +33,7 @@ import { rulesOf } from "../rules/rules"
 import { programSubject } from "../rules/stages"
 import type { MoveSubject, StageFailure } from "../rules/stages"
 import { isProbeSlot } from "../tools/tool-table"
-import { EPSILON, maxDepthUnderStock } from "./move-rules"
+import { EPSILON, cutsInWorkArea, maxDepthUnderStock } from "./move-rules"
 import { setupOverlap } from "./setup-rules"
 import { workholdingFindings } from "./workholding-check"
 import {
@@ -217,6 +217,69 @@ function toolSetterViolation(
     rule: toolSetterClearance.id,
     label: toolSetterClearance.label,
     suggestion: "Move the toolpath clear of the fixed tool setter cylinder.",
+    lineCount: lines.length,
+    lines: ranges,
+  }
+}
+
+/**
+ * The cutting moves that reach outside the work area of the plate's machine (`FixtureKit.workArea`
+ * from `workAreaOrigin`, in bed coordinates), with the work origin placing the program on the bed.
+ * The tool's centre is tested: the work area is where the machine takes it. Rapids are left out,
+ * as a program may park the tool where it does not cut.
+ */
+function workAreaViolation(
+  plate: Plate,
+  compiled: CompiledPlate,
+  settings: RuleSettings
+): DesignRuleViolation | null {
+  const setting = ruleSetting(cutsInWorkArea, settings)
+  if (setting.severity === "ignore") return null
+  const kit = kitForPlate(plate)
+  const [ox, oy] = plate.setup.workOrigin
+  const [ax, ay] = kit.workAreaOrigin
+  const [width, depth] = kit.workArea
+  const outside = ([x, y]: Point3) =>
+    x + ox < ax - EPSILON ||
+    x + ox > ax + width + EPSILON ||
+    y + oy < ay - EPSILON ||
+    y + oy > ay + depth + EPSILON
+  const hits = placedProgram(plate, compiled).segments.filter(
+    (segment) =>
+      cutting(segment) && (outside(segment.start) || outside(segment.end))
+  )
+  if (!hits.length) return null
+  const lines = [...new Set(hits.map((segment) => segment.line))].sort(
+    (a, b) => a - b
+  )
+  const ranges = coarsen(
+    lines.map((line): ProgramLines => ({ start: line, end: line })),
+    SHOWN_RANGES
+  )
+  const report = setting.severity === "error" ? error : warning
+  const first = hits[0]
+  const top = plate.setup.workOrigin[2]
+  return {
+    ...report(
+      ruleCode(cutsInWorkArea.id),
+      `Line ${first.line} cuts outside the machine's ${width} × ${depth} mm work area.`,
+      {
+        subject: PLATE_SUBJECT,
+        line: first.line,
+        lines: ranges,
+        places: [
+          {
+            kind: "area",
+            min: [ax, ay, top],
+            max: [ax + width, ay + depth, top],
+          },
+        ],
+      }
+    ),
+    rule: cutsInWorkArea.id,
+    label: cutsInWorkArea.label,
+    suggestion:
+      "Move the work origin or the toolpath so the cuts stay within the work area.",
     lineCount: lines.length,
     lines: ranges,
   }
@@ -785,6 +848,10 @@ export function checkDesignRules(
     ...programViolations(plate, compiled, settings),
   ]
   const setter = toolSetterViolation(plate, compiled, settings, library)
+  const workArea = workAreaViolation(plate, compiled, settings)
+  const whole = [setter, workArea].filter(
+    (violation): violation is DesignRuleViolation => violation !== null
+  )
   const checked = new Set(
     compiled.spans
       .filter((span) => span.bodyStartLine <= span.endLine)
@@ -798,7 +865,7 @@ export function checkDesignRules(
   if (compiled.mode === "empty") {
     notes.push("No moves are checked: the plate has no program.")
     return {
-      violations: sorted(setter ? [...programs, setter] : programs),
+      violations: sorted([...programs, ...whole]),
       notes,
     }
   }
@@ -814,7 +881,7 @@ export function checkDesignRules(
   if (!region) {
     notes.push("No moves are checked: the plate has no stock and nothing cuts.")
     return {
-      violations: sorted(setter ? [...programs, setter] : programs),
+      violations: sorted([...programs, ...whole]),
       notes,
     }
   }
@@ -877,7 +944,7 @@ export function checkDesignRules(
     }
   })
   return {
-    violations: sorted([...moves, ...programs, ...(setter ? [setter] : [])]),
+    violations: sorted([...moves, ...programs, ...whole]),
     notes,
   }
 }
