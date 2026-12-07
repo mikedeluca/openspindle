@@ -51,6 +51,17 @@ Stock held down by top clamps and pushed into an L-bracket ([models](models.md#t
 
 Cuts within the work area tests the tool's centre on every cutting move of the program as the plate's machine runs it, against its work area (200 × 200 mm its front-left corner 12 mm left of and in front of Anchor 1 on the Makera Z1), with the work origin placing the program on the bed. Rapid moves are not tested, as a program may park the tool where it does not cut. When the rule finds a move, the work area is shown in the 3D view with the affected program line.
 
+## Stock placement rules
+
+These check where the plate's stock is, not its moves, so they apply whatever the program does. They are set with the move rules, and **Show** marks the place in the 3D view.
+
+| Rule                           | Id                           | Machine   | What breaks it                                                                                              | Default |
+| ------------------------------ | ---------------------------- | --------- | ----------------------------------------------------------------------------------------------------------- | ------- |
+| Stock over the tool setter     | `stock-over-tool-setter`     | Makera Z1 | The stock's footprint, widened by **Margin** (1 mm), reaches the fixed tool setter's cylinder               | error   |
+| Stock overhangs the vacuum bed | `stock-overhangs-vacuum-bed` | any       | A stock lying on a vacuum bed fixture reaches more than 0.5 mm past the edges of its top (its bounding box) | warning |
+
+The tool setter is the cylinder **Fixed tool setter clearance** configures (back right on the Z1, where the vacuum bed has its corner cut out). A stock over it is a blank that cannot sit there, and would block every tool measurement: usually a stock entered larger than the real blank, or placed wrongly. Enter the blank's real size or move it.
+
 ## Program rules
 
 Program rules find what the plate's machine would not run as written in each operation's own NC, or should not run from a program at all, and suggest a fix that keeps the program's line numbers. Each operation starts with the spindle speed the operations before it leave set. Importing a program asks how to resolve what they find ([importing](step-nc-projects.md#usage)); a rule set to Ignore is not asked about. The Job tab's console holds a typed line to the connected machine's program rules the project reports as errors, as they block Run: a line that breaks one is not sent, and the field says why.
@@ -76,12 +87,12 @@ Hovering a rule's name in the settings says why.
 
 PCB operations ([PCB](pcb.md)) are also checked outside the project's rules, as diagnostics in the operation inspector and the Run checklist, each a warning with a quick fix:
 
-| Check                                                                                                                          | Id                  | Where                      | Quick fix                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------ | ------------------- | -------------------------- | --------------------------------------------------------------------------------- |
-| A file's coordinates show it was not plotted from the board's bottom-left corner, or not from the same origin as the outline   | `pcb/plot-origin`   | Prepare, Run checklist     | Edit                                                                              |
-| The board's cuts reach beyond the stock                                                                                        | `pcb/outside-stock` | Prepare, Run checklist     | Edit                                                                              |
-| An operation machines from another side, or mirrors about another X, than the plate's copper                                   | `pcb/same-side`     | Prepare, Run checklist     | Align (a drill or outline, or the flip axis on the same side); otherwise Edit     |
-| Copper isolation without a height map: the plate probes none and the connected machine applies none                            | `pcb/height-map`    | Run checklist (connected)  | Add height map                                                                    |
+| Check                                                                                                                        | Id                  | Where                     | Quick fix                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------- | ----------------------------------------------------------------------------- |
+| A file's coordinates show it was not plotted from the board's bottom-left corner, or not from the same origin as the outline | `pcb/plot-origin`   | Prepare, Run checklist    | Edit                                                                          |
+| The board's cuts reach beyond the stock                                                                                      | `pcb/outside-stock` | Prepare, Run checklist    | Edit                                                                          |
+| An operation machines from another side, or mirrors about another X, than the plate's copper                                 | `pcb/same-side`     | Prepare, Run checklist    | Align (a drill or outline, or the flip axis on the same side); otherwise Edit |
+| Copper isolation without a height map: the plate probes none and the connected machine applies none                          | `pcb/height-map`    | Run checklist (connected) | Add height map                                                                |
 
 ## Vacuum bed hold-down
 

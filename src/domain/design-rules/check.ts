@@ -24,6 +24,7 @@ import { entersSetterClearance } from "../fixtures/makera-z1/setter-clearance"
 import { toolSetterClearance } from "../fixtures/makera-z1/design-rules"
 import { toolSetterPlacement } from "../fixtures/makera-z1/tool-setter-placement"
 import { setupOverlaps } from "../fixtures/solids"
+import { stockPlacementViolations } from "./stock-placement-rules"
 import { keptNcContext, kindOf } from "../operations/kinds"
 import type { Operation } from "../operations/operation"
 import { ownLine } from "../operations/toolpath-parts"
@@ -852,6 +853,8 @@ export function checkDesignRules(
   const whole = [setter, workArea].filter(
     (violation): violation is DesignRuleViolation => violation !== null
   )
+  // The setup's own problems (stock over the tool setter, off the vacuum bed), whatever the moves.
+  whole.push(...stockPlacementViolations(plate, settings))
   const checked = new Set(
     compiled.spans
       .filter((span) => span.bodyStartLine <= span.endLine)
