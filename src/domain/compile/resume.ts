@@ -368,11 +368,15 @@ export function compileResume(
   const newSpans: OperationSpan[] = []
   const stopLines = new Map<number, string>()
   const reviewLines = new Map<number, string>()
+  const installLines = new Map<number, string>()
   const stops = original.pausePoints.filter(
     (pause) => pause.reason === "stop-before"
   )
   const reviews = original.pausePoints.filter(
     (pause) => pause.reason === "review"
+  )
+  const installs = original.pausePoints.filter(
+    (pause) => pause.reason === "install-pins"
   )
   /** Copies lines of the job's program from `from` on, keeping their pauses' reasons. */
   const copy = (from: number, to: number) => {
@@ -384,6 +388,9 @@ export function compileResume(
     for (const pause of reviews)
       if (pause.line >= from && pause.line <= to)
         reviewLines.set(pause.line + shift, pause.operationId)
+    for (const pause of installs)
+      if (pause.line >= from && pause.line <= to)
+        installLines.set(pause.line + shift, pause.operationId)
     return shift
   }
   const shifted = (item: OperationSpan, shift: number): OperationSpan => ({
@@ -474,7 +481,8 @@ export function compileResume(
       newSpans,
       stopLines,
       reviewLines,
-      []
+      [],
+      installLines
     ),
     point,
     heightMaps,

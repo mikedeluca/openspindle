@@ -526,8 +526,8 @@ function pausePointsOf(
 /**
  * A program combined from a plate's operations some other way than compiling the plate, such
  * as a resume (`compileResume`): parsed, sectioned and paused as a compiled plate is, from its
- * text, its operations' spans and the lines that stop before an operation or review a height
- * map. Never cached, so it leaves the plate's own compiled program as it is.
+ * text, its operations' spans and the lines that stop before an operation, review a height
+ * map or wait for dowel pins. Never cached, so it leaves the plate's own compiled program as it is.
  */
 export function assembleCompiled(
   plate: Plate,
@@ -535,7 +535,8 @@ export function assembleCompiled(
   spans: readonly OperationSpan[],
   stopLines: ReadonlyMap<number, string>,
   reviewLines: ReadonlyMap<number, string>,
-  diagnostics: readonly Diagnostic[]
+  diagnostics: readonly Diagnostic[],
+  installLines: ReadonlyMap<number, string> = new Map()
 ): CompiledPlate {
   const kit = kitForPlate(plate)
   const program = parseGCode(text, plate.name)
@@ -546,7 +547,7 @@ export function assembleCompiled(
     program,
     spans,
     sections,
-    pausePoints: pausePointsOf(sections, reviewLines, stopLines, new Map()),
+    pausePoints: pausePointsOf(sections, reviewLines, stopLines, installLines),
     diagnostics: unreadable ? [...diagnostics, unreadable] : diagnostics,
   }
 }
