@@ -421,7 +421,8 @@ function* moveSubjects(
   compiled: CompiledPlate,
   region: Region,
   radius: (tool: number) => number,
-  axis: RotaryAxis | null
+  axis: RotaryAxis | null,
+  allowances: ReadonlyMap<string, number>
 ): Generator<MoveSubject> {
   const { spans } = compiled
   let spanIndex = 0
@@ -474,9 +475,10 @@ function* moveSubjects(
       lowest = region.top - depths.depth
     } else lowest = lowestOver([x0, y0, z0], segment.end, region, reach)
     if (lowest === null || lowest >= region.top - EPSILON) continue
+    const operationId = operationAt(segment.line)
     yield {
       segment,
-      operationId: operationAt(segment.line),
+      operationId,
       cutting: cutting(segment),
       plungeRate:
         z1 < z0 ? (segment.feed * (z0 - z1)) / Math.hypot(travel, z1 - z0) : 0,
@@ -486,8 +488,23 @@ function* moveSubjects(
         : region.bottom === null
           ? null
           : region.bottom - lowest,
+      allowance: (operationId && allowances.get(operationId)) || 0,
     }
   }
+}
+
+/**
+ * How far below the stock each operation is meant to cut, by its id: a dowel hole operation's
+ * depth into the spoilboard, which its own checks bound by the spoilboard's thickness.
+ */
+function spoilboardAllowances(plate: Plate): Map<string, number> {
+  return new Map(
+    plate.operations.flatMap(({ id, source }) =>
+      source.kind === "dowel-holes"
+        ? [[id, source.params.spoilboardDepth] as const]
+        : []
+    )
+  )
 }
 
 /** Ranges merged across their smallest gaps until at most `limit` remain. */
@@ -811,7 +828,13 @@ export function checkDesignRules(
 
   const failures = runRules(
     rulesOf("move"),
-    moveSubjects(compiled, region, toolRadii(plate, library), rotary),
+    moveSubjects(
+      compiled,
+      region,
+      toolRadii(plate, library),
+      rotary,
+      spoilboardAllowances(plate)
+    ),
     {
       settings,
       group: (move) => move.operationId ?? "",

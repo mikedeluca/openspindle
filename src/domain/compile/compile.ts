@@ -18,6 +18,13 @@ import { plural } from "../primitives"
 import type { Tool } from "../tools/tool"
 import { isEndWord, readNcUnit } from "./nc-unit"
 import type { NcLine } from "./nc-unit"
+import {
+  installsPins,
+  keepOutOf,
+  pinZones,
+  tableRadius,
+} from "./dowel-keep-out"
+import type { KeepOutCrossing } from "./dowel-keep-out"
 import { buildProgramSections } from "./sections"
 import type { ProgramSection } from "./sections"
 
@@ -43,8 +50,12 @@ export type CompiledSection = ProgramSection & {
 export type PausePoint = {
   readonly line: number
   readonly operationId: string
-  /** stop-before: the operation's Stop before; review: a height map review; program: M0/M1 in the NC. */
-  readonly reason: "stop-before" | "review" | "program"
+  /**
+   * stop-before: the operation's Stop before; review: a height map review; program: M0/M1 in the
+   * NC; install-pins: the stop after a Dowel holes operation, to put its pins in before the
+   * operation after it.
+   */
+  readonly reason: "stop-before" | "review" | "program" | "install-pins"
 }
 
 export type CompiledPlate = {
@@ -55,6 +66,8 @@ export type CompiledPlate = {
   readonly sections: readonly CompiledSection[]
   readonly pausePoints: readonly PausePoint[]
   readonly diagnostics: readonly Diagnostic[]
+  /** Moves into the zones of pins standing for operations (`keepOutOf`); none where absent. */
+  readonly keepOut?: readonly KeepOutCrossing[]
 }
 
 type Resolved = { readonly operation: Operation; readonly nc: ResolvedNc }
@@ -70,8 +83,15 @@ const numberedBindings = (operation: Operation): [number, number][] =>
       : []
   )
 
-/** T words rewritten through the operation's bindings; end words and `%` removed. */
-function rewrite(line: NcLine, toolMap: ReadonlyMap<number, number>): string {
+/**
+ * T words rewritten through the operation's bindings, and Z to `lift` where a travel height is
+ * raised over a standing pin (`keepOutOf`); end words and `%` removed.
+ */
+function rewrite(
+  line: NcLine,
+  toolMap: ReadonlyMap<number, number>,
+  lift?: number
+): string {
   const edits: Array<{ start: number; end: number; replacement: string }> = []
   if (line.delimiter !== null)
     edits.push({
@@ -86,6 +106,12 @@ function rewrite(line: NcLine, toolMap: ReadonlyMap<number, number>): string {
   for (const word of line.words) {
     if (isEndWord(word) || (endOnly && word.letter === "N"))
       edits.push({ start: word.start, end: word.end, replacement: "" })
+    else if (word.letter === "Z" && lift !== undefined)
+      edits.push({
+        start: word.start,
+        end: word.end,
+        replacement: `Z${lift.toFixed(4)}`,
+      })
     else if (word.letter === "T") {
       const target = toolMap.get(word.value)
       if (target !== undefined && target !== word.value)
@@ -173,14 +199,22 @@ function compose(
   diagnostics: Diagnostic[],
   preamble: readonly string[],
   kit: FixtureKit,
-  job: boolean
+  job: boolean,
+  plate: Plate,
+  tools: readonly Tool[]
 ) {
   const output: string[] = [...preamble]
+  const zones = pinZones(plate, kit)
+  const radiusOf = tableRadius(plate, tools)
+  const keepOut: KeepOutCrossing[] = []
   const spans: OperationSpan[] = []
   const stopLines = new Map<number, string>()
+  const installLines = new Map<number, string>()
   const reviewLines = new Map<number, string>()
   const combined = resolved.length > 1
   const changes = new ToolChanges(kit.probing?.nc.measuredByChange, job)
+  // A Dowel holes operation just cut its holes: the next operation waits for the pins.
+  let pinsToInstall = false
   for (const { operation, nc } of resolved) {
     const startLine = output.length + 1
     output.push(`; Operation: ${operation.name}`)
@@ -208,18 +242,34 @@ function compose(
       continue
     }
     output.push(...boundary(kit))
-    if (operation.stopBefore) {
+    if (pinsToInstall) {
+      output.push("; Install the dowel pins, then Continue.", "M0")
+      installLines.set(output.length, operation.id)
+    } else if (operation.stopBefore) {
       output.push("M0")
       stopLines.set(output.length, operation.id)
     }
+    pinsToInstall = installsPins(operation)
     const bodyStartLine = output.length + 1
     const toolMap = new Map(numberedBindings(operation))
+    // Travel over the pins standing for it goes over them; what cannot is reported.
+    const kept = keepOutOf(
+      operation,
+      unit.value.lines,
+      zones.get(operation.id) ?? [],
+      {
+        laser: nc.policy.laser === true,
+        radiusOf: (tool) =>
+          radiusOf(tool === null ? null : (toolMap.get(tool) ?? tool)),
+      }
+    )
+    keepOut.push(...kept.crossings)
     changes.startOperation()
     // Where each of the operation's lines is in the program; one left out, the line after it.
-    const programLines = unit.value.lines.map((line) => {
+    const programLines = unit.value.lines.map((line, index) => {
       const at = output.length + 1
       if (!changes.leavesOut(line.words, toolMap))
-        output.push(rewrite(line, toolMap))
+        output.push(rewrite(line, toolMap, kept.raises.get(index)))
       return at
     })
     for (const review of nc.reviewLines)
@@ -233,7 +283,14 @@ function compose(
   }
   // The program ends as every operation starts, so no job ends with the tool in the cut.
   if (resolved.length) output.push(...boundary(kit), "M2")
-  return { text: output.join("\n"), spans, stopLines, reviewLines }
+  return {
+    text: output.join("\n"),
+    spans,
+    stopLines,
+    installLines,
+    reviewLines,
+    keepOut,
+  }
 }
 
 type Parsed = {
@@ -360,7 +417,9 @@ function compileUncached(
   let text: string
   let spans: OperationSpan[]
   let stopLines = new Map<number, string>()
+  let installLines = new Map<number, string>()
   let reviewLines = new Map<number, string>()
+  let keepOut: readonly KeepOutCrossing[] = []
   if (!resolved.length) {
     mode = "empty"
     text = ""
@@ -388,10 +447,20 @@ function compileUncached(
       lone.nc.reviewLines.map((line) => [line, lone.operation.id])
     )
   } else {
-    const composed = compose(resolved, diagnostics, preamble, kit, job)
+    const composed = compose(
+      resolved,
+      diagnostics,
+      preamble,
+      kit,
+      job,
+      plate,
+      tools
+    )
     text = composed.text
+    keepOut = composed.keepOut
     spans = composed.spans
     stopLines = composed.stopLines
+    installLines = composed.installLines
     reviewLines = composed.reviewLines
   }
   const lineCount = text ? text.split("\n").length : 0
@@ -401,6 +470,7 @@ function compileUncached(
     )
     text = ""
     spans = []
+    keepOut = []
     mode = "empty"
   }
   const { program, sections } = parsed(plate, text, spans, kit)
@@ -419,8 +489,13 @@ function compileUncached(
       operationId,
       reason: "stop-before",
     })),
+    ...[...installLines].map(([line, operationId]): PausePoint => ({
+      line,
+      operationId,
+      reason: "install-pins",
+    })),
   ].sort((a, b) => a.line - b.line)
-  return { mode, program, spans, sections, pausePoints, diagnostics }
+  return { mode, program, spans, sections, pausePoints, diagnostics, keepOut }
 }
 
 /** The library tools a plate's table entries hold, in order; undefined where `tools` has none. */

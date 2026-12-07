@@ -8,6 +8,7 @@ import { Z1_DIAGNOSIS_RULES } from "../fixtures/makera-z1/diagnosis"
 import { Z1_DESIGN_RULES } from "../fixtures/makera-z1/design-rules"
 import { Z1_RULES } from "../fixtures/makera-z1/program-rules"
 import { PART_RULES } from "../operations/part-rules"
+import { DOWEL_RULES } from "../operations/dowel-rules"
 import { PCB_RULES, PCB_RUN_RULES } from "../pcb/rules"
 import { Z1_PROBING_RULES } from "../fixtures/makera-z1/probing-rules"
 import { PLATE_RUN_RULES } from "../plate/run-rules"
@@ -42,6 +43,7 @@ export const RULES: readonly AnyRule[] = [
   ...OUTLINE_RULES,
   ...STOCK_DEPTH_RULES,
   ...PCB_RULES,
+  ...DOWEL_RULES,
   ...PART_RULES,
   ...MOVE_RULES,
   ...SETUP_RULES,

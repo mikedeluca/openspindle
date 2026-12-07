@@ -33,6 +33,8 @@ The design rules are the rules a project sets: the move rules and the program ru
 | Clamped on two sides           | `stock-clamped-sides`           | Stock held down by fewer than two top clamps, or by clamps all on one of its sides                                      | warning              |
 | Stock against the L-bracket    | `stock-in-bracket`              | Stock not pushed into an L-bracket's inner corner, against both its arms                                                | warning              |
 
+A [Dowel holes](dowel-holes.md) operation is meant to cut through the stock into the spoilboard: its cuts down to its own depth under the stock break neither Max cut depth nor Max depth under the stock, as its own checks keep that depth within the spoilboard.
+
 Limits are from 1 to 100,000 mm/min for feeds and from 0 to 1,000 mm for depths. Feeds are the feeds the moves run at, `M220` overrides included.
 
 The fixed tool setter clearance is available for Makera Z1 plates. Its Design Rules settings
