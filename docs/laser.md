@@ -53,7 +53,7 @@ Either way, passes alternate the line direction: along X on the first pass, alon
 | Passes       | 2            | 1                  | Times over each shape (each shape) or over the layer (raster)                                |
 | Focus height | 0 mm         | 0 mm               | The work Z it burns at; 0 puts the focus on the work surface                                 |
 
-Set the work Z origin on the board's surface. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
+Set the work Z origin on the board's surface. A focus height above it is deliberate: the design rules' check that an operation cuts only above the stock reports a laser operation only when it burns more than 20 mm over the stock top, the top of the Focus height range. The defaults are starting points only, set low for isolated pads: calibrate on pads first (below).
 
 A layer's **Material** picks one of the [laser material library](#material-library)'s materials for its purpose (Clear mask for a mask layer, Silkscreen / mark for a silkscreen) and its laser: the layer's laser's own, then those for any laser. Choosing one sets the layer's power, speed and passes, its line spacing when the material gives one, and its fill when it is Raster or Each shape; the layer then says which material and source its settings came from. Editing one of them afterwards marks the layer **Modified** and offers **Update material** (the library's material takes the layer's settings) and **Save as new material…**. A layer whose settings came from no material offers **Save as new material…** too. The layer keeps the material's name and source with the settings it applied, so it still says where they came from if the material is changed or deleted.
 

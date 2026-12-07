@@ -7,8 +7,9 @@ import type { Plate } from "../plate/plate"
 import { editOperation } from "../rules/diagnostics"
 import type { OperationRuleSubject, StageRule } from "../rules/stages"
 import { holeDiameters } from "./excellon"
-import { parameters } from "./manifest.mjs"
+import type { Tool } from "../tools/tool"
 import { readData } from "./operation-data"
+import type { PCBOperationData } from "./operation-data"
 import { drillMethod, operationGroup } from "./operation-settings"
 
 /** A step of making a PCB, in the order it is best made. */
@@ -313,15 +314,26 @@ const SMALL_CUTTER = 1
 /** The end mill to suggest for wide holes, mm. */
 const SUGGESTED_CUTTER = 2
 
-/** The default end mill diameter of Mill drill, mm. */
-const DEFAULT_MILLDRILL = (() => {
-  const field = parameters.find(({ id }) => id === "milldrillDiameter")
-  return field?.type === "number" ? field.default : 0
-})()
+/**
+ * The end mill a Mill drill operation circles its holes with, mm: the diameter it was generated
+ * with or set to, else that of its library tool, which generating it takes; null when neither
+ * says.
+ */
+function milldrillCutter(
+  data: PCBOperationData,
+  tools: readonly Tool[]
+): number | null {
+  const values = data.generatedValues ?? data.values
+  const chosen = Number(values.milldrillDiameter)
+  if (chosen > 0) return chosen
+  const diameter = tools.find((tool) => tool.id === data.toolId)?.diameter
+  return diameter != null && diameter > 0 ? diameter : null
+}
 
 /**
- * A Mill drill operation's widest hole and end mill, mm, where the hole is too wide for it: more
- * than three times the mill, or over 2.5 mm with a mill under 1 mm. Null for any other.
+ * A Mill drill operation's widest hole and end mill (`milldrillCutter`), mm, where the hole is
+ * too wide for it: more than three times the mill, or over 2.5 mm with a mill under 1 mm. Null
+ * for any other.
  */
 function wideMilledHole(
   subject: OperationRuleSubject
@@ -331,11 +343,9 @@ function wideMilledHole(
   const data = readData(source.data)
   if (!data || pcbStepOf(subject.operation) !== "holes") return null
   if (drillMethod(data) !== "mill") return null
-  const values = data.generatedValues ?? data.values
-  const chosen = Number(values.milldrillDiameter)
-  const cutter = chosen > 0 ? chosen : DEFAULT_MILLDRILL
+  const cutter = milldrillCutter(data, subject.tools)
   const hole = holeDiameters(data.file.content).at(0)
-  if (!(cutter > 0) || hole === undefined) return null
+  if (cutter === null || hole === undefined) return null
   const wide =
     hole > HOLE_TO_CUTTER * cutter ||
     (hole > WIDE_HOLE && cutter < SMALL_CUTTER)
