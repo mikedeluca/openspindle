@@ -25,7 +25,7 @@ import type { ResumeRequest } from "@/app/job/resume"
 import { machineProgram } from "@/app/workspace/machine-program"
 import type { ViewerGhost } from "@/components/workspace/viewer/viewer-input"
 import { firstToolChange, isHeightCompensationOff } from "@/machine/contract"
-import { useFreshTelemetry } from "@/platform/machine"
+import { useFreshTelemetry, useMachineSnapshot } from "@/platform/machine"
 import {
   Empty,
   EmptyDescription,
@@ -107,7 +107,11 @@ function JobPanel({
     dialog?.kind === calibrationRunDialog(calibrationRun).kind
   const runJob = useRunJob()
   const library = useWorkspace((state) => state.tools)
-  // The machine holds the program's first tool: Run may keep it rather than change to it.
+  // The machine holds the program's first tool. Run keeps it only where it refuses no Keep tool:
+  // a machine that changes tools by hand forgets its tool first, so the first change installs
+  // and measures it, and the job's plan includes that change. Never for a resume, which
+  // measures its bit again, nor ahead of a Z probe, which changes tools.
+  const { features } = useMachineSnapshot()
   const held = useFreshTelemetry()?.tool ?? null
   const program = subject?.compiled.program.source ?? null
   const firstTool = useMemo(
@@ -115,8 +119,13 @@ function JobPanel({
     [program]
   )
   const [keep, setKeep] = useState(false)
-  const keepable =
+  const holdsFirst =
     view.kind === "idle" && firstTool !== null && held === firstTool
+  const keepable =
+    holdsFirst &&
+    features?.atc === true &&
+    !resume &&
+    !subject?.plate.setup.probeBeforeRun
   const keptTool = keepable && keep ? firstTool : null
   const idle = view.kind === "idle"
   const telemetry = useFreshTelemetry()
@@ -166,9 +175,12 @@ function JobPanel({
         view={view}
         actions={actions}
         run={run}
-        keepTool={
-          keepable
-            ? { tool: firstTool, kept: keep, onKeptChange: setKeep }
+        firstTool={
+          holdsFirst
+            ? {
+                tool: firstTool,
+                keep: keepable ? { kept: keep, onKeptChange: setKeep } : null,
+              }
             : null
         }
       />

@@ -103,6 +103,7 @@ export function DevicePanel({
    * that one again it first sets no tool. A failure shows as the command's error.
    */
   const changeTool = (tool: number) => {
+    if (tool < 0) return
     const change: MachineCommand = { type: "changeTool", tool }
     if (!allowed(change)) return
     setNotice("")

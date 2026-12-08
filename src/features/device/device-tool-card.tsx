@@ -124,12 +124,17 @@ export function DeviceToolCard({
   const options = toolOptions(plate, library, held, laser)
   const label = (tool: number) =>
     options.find(({ value }) => value === tool)?.label ?? toolText(tool)
-  const tool = choice ?? held ?? -1
+  // A choice the options no longer offer falls back to the held tool, as the picker shows it.
+  const chosen =
+    choice !== null && options.some(({ value }) => value === choice)
+      ? choice
+      : null
+  const tool = chosen ?? held ?? -1
   const setTool: MachineCommand = { type: "setTool", tool }
-  const changeTool: MachineCommand = {
-    type: "changeTool",
-    tool: Math.max(tool, 0),
-  }
+  const changeReason =
+    tool < 0
+      ? "Choose the tool to change to."
+      : reason("changeTool", { type: "changeTool", tool })
   return (
     <ControlCard
       title="Tool"
@@ -178,12 +183,14 @@ export function DeviceToolCard({
           label="Change tool"
           type="button"
           variant="outline"
-          reason={
-            reason("changeTool", changeTool) ??
-            (tool < 0 ? "Choose the tool to change to." : null)
-          }
+          reason={changeReason}
           disabled={pending}
-          onClick={() => change(tool)}
+          onClick={() => {
+            if (changeReason !== null) return
+            // The change may set no tool first; the picker stays on the tool changed to.
+            setChoice(tool)
+            change(tool)
+          }}
         >
           <ArrowLeftRight />
           Change

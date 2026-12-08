@@ -52,8 +52,8 @@ A written command is not a successful command. Without a program stream, success
 | Set work position       | `G10 L20 P0 X12.5` (one axis, from its tile)      | `ok`, WPos of that axis ≈ the value                                                                                      |
 | Set work origin         | `G10 L2 P0 X… Y…` (machine X and Y of work X0 Y0) | `ok`, the work origin's X and Y ≈ the values; work Z stays                                                               |
 | Go to                   | `M496.1`–`M496.4`: clearance, origin, anchor 1, 2 | up to the clearance, then X and Y: Idle after moving, or still Idle 1.5 s on; work X0 Y0 also by position                |
-| Set tool                | `M493.2 T<n>` (manual tool change only)           | `ok`, status T is n; nothing moves or is measured                                                                        |
-| Change tool             | `M6 T<n>` (manual tool change only)               | status Tool: waits for **Tool installed**, then measures                                                                 |
+| Set tool                | `M493.2 T<n>` (manual tool change only)           | `ok`, status T is n; nothing moves or is measured. **None** sets T-1, so the next change measures.                       |
+| Change tool             | `M6 T<n>` (manual tool change only)               | status Tool: waits for **Tool installed**, then measures. Disabled with **None** picked: there is no tool to change to.  |
 | Spindle start / speed   | `M3 S10000`                                       | `ok`, spindle on at that target. A running spindle without motion accepts a new speed (**Apply**).                       |
 | Spindle stop            | `M5`                                              | `ok`, spindle off                                                                                                        |
 | Work light              | `M821` / `M822`                                   | `ok`, diagnose G light flag                                                                                              |

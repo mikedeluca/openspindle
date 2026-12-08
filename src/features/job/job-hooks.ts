@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useSelector } from "@tanstack/react-store"
+import { createAtom, useSelector } from "@tanstack/react-store"
 import { toast } from "sonner"
 import { limitsFor, planFor } from "@/app/job/plan-store"
 import { cancelResume, nextRun, resumeRequest } from "@/app/job/resume"
@@ -49,6 +49,7 @@ import {
   useMachineHost,
 } from "@/platform/machine"
 import { createJobSession, jobSessionStore } from "./job-session"
+import { pauseKey } from "./job-view"
 import type { ProgramCheck } from "./program-check"
 import { evaluateRunChecklist } from "./run-checklist"
 import {
@@ -138,16 +139,24 @@ export type JobActions = {
   readonly continueJob: MachineAction
 }
 
+/**
+ * The tool-change wait Confirm installed was sent for, by `pauseKey`. Its confirmation stays
+ * pending until the machine reports the job past that wait, or the command fails.
+ */
+const confirmedWaitAtom = createAtom<string | null>(null)
+
 /** Every machine action of the Job tab, enabled by availability; failures become toasts. */
 export function useJobActions(): JobActions {
   const { availability, job } = useMachineSnapshot()
   const command = useMachineCommand()
+  const confirmTool = useMachineCommand()
+  const confirmedWait = useSelector(confirmedWaitAtom)
+  const toolWait =
+    job?.wait?.reason === "tool-change" ? pauseKey(job, job.wait) : null
   const stop = useStopMachine()
   const dismiss = useDismissJob()
   const continueJob = useContinueJob()
-  const execute = (
-    type: "pause" | "resume" | "confirmToolChange"
-  ): MachineAction => ({
+  const execute = (type: "pause" | "resume"): MachineAction => ({
     reason: availabilityReason(availability[type]),
     pending: command.isPending,
     run: () => command.mutate({ type }, { onError: report }),
@@ -155,7 +164,24 @@ export function useJobActions(): JobActions {
   return {
     pause: execute("pause"),
     resume: execute("resume"),
-    confirmToolChange: execute("confirmToolChange"),
+    confirmToolChange: {
+      reason: availabilityReason(availability.confirmToolChange),
+      pending:
+        confirmTool.isPending ||
+        (toolWait !== null && confirmedWait === toolWait),
+      run: () => {
+        confirmedWaitAtom.set(() => toolWait)
+        confirmTool.mutate(
+          { type: "confirmToolChange" },
+          {
+            onError: (error) => {
+              confirmedWaitAtom.set(() => null)
+              report(error)
+            },
+          }
+        )
+      },
+    },
     stop: {
       reason: availabilityReason(availability.stop),
       pending: stop.isPending,
