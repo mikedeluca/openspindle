@@ -182,6 +182,39 @@ export function plateSide(plate: Plate): "front" | "back" {
   return sided.length && sided.every(worksBack) ? "back" : "front"
 }
 
+/** Whether a plate machines any PCB operation. */
+const machinesPcb = (plate: Plate) =>
+  plate.operations.some(
+    (operation) => operation.source.kind === "pcb" && !isSuppressed(operation)
+  )
+
+/** How a board goes onto a plate that makes its other side, as the flip axis mirrors it. */
+export const TURN_BOARD_OVER =
+  "Turn the board over left to right, about the pins"
+
+/**
+ * Whether a plate makes its board's other side with the board turned over: it goes onto pins
+ * already standing (Dowel pins, Pins already installed), and another plate makes the other side.
+ * The back mirrors about the flip axis, a line along Y, so the board turns over left to right.
+ */
+export function turnsBoardOver(
+  plate: Plate,
+  plates: readonly Plate[]
+): boolean {
+  const pinned = plate.operations.some(
+    (operation) =>
+      operation.source.kind === "dowel-holes" &&
+      operation.source.params.installed === true &&
+      !isSuppressed(operation)
+  )
+  if (!pinned || !machinesPcb(plate)) return false
+  const side = plateSide(plate)
+  return plates.some(
+    (other) =>
+      other.id !== plate.id && machinesPcb(other) && plateSide(other) !== side
+  )
+}
+
 /** Whether a PCB operation works the other side of the board than its plate makes. */
 export function worksOtherSide(plate: Plate, operation: Operation): boolean {
   if (operation.source.kind !== "pcb") return false

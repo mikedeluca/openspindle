@@ -5,7 +5,11 @@ import {
   plateIndex,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
-import { plateSide, worksOtherSide } from "@/domain/pcb/board-steps"
+import {
+  plateSide,
+  TURN_BOARD_OVER,
+  worksOtherSide,
+} from "@/domain/pcb/board-steps"
 import type { PcbTabStepState } from "@/domain/pcb/board-steps"
 import { pcbStepOf } from "@/domain/pcb/process"
 import type { Operation } from "@/domain/operations/operation"
@@ -188,7 +192,7 @@ export function useFlipBoard(plate: Plate) {
       toast.error(result.error)
       return
     }
-    toast(`Added ${name} for the board's ${side}.`)
+    toast(`Added ${name} for the board's ${side}. ${TURN_BOARD_OVER}.`)
     void navigate({ to: "/pcb", search: {} })
   }
   return { reason, flip }

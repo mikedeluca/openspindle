@@ -24,6 +24,8 @@ import { setOperationRun, useSkippedOperations } from "@/app/job/run-selection"
 import { isSuppressed } from "@/domain/plate/active"
 import { operationLabel } from "@/domain/operations/operation-label"
 import { installsPins } from "@/domain/compile/dowel-keep-out"
+import { TURN_BOARD_OVER, turnsBoardOver } from "@/domain/pcb/board-steps"
+import { useWorkspace } from "@/app/workspace/workspace-context"
 import type { Plate } from "@/domain/plate/plate"
 import { AxisLabel, AxisValue } from "@/components/workspace/axis-label"
 import { numberText } from "@/features/device/device-format"
@@ -799,6 +801,33 @@ function InstallPinsItem({
 }
 
 /**
+ * The manual step before a plate that makes its board's other side: the board goes onto its
+ * pins turned over, as the flip axis mirrors it. Done once an operation runs.
+ */
+function TurnBoardOverItem({
+  plate,
+  operations,
+}: {
+  plate: Plate
+  operations: readonly OperationStage[]
+}) {
+  const plates = useWorkspace((state) => state.plates)
+  if (!turnsBoardOver(plate, plates)) return null
+  const first = operations.find((stage) => stage.status !== "skipped")
+  const status: StageStatus =
+    !first || first.status === "pending" ? "pending" : "done"
+  return (
+    <li>
+      <StageItem
+        title="Turn the board over"
+        status={status}
+        description={`${TURN_BOARD_OVER}, and put it back on them.`}
+      />
+    </li>
+  )
+}
+
+/**
  * Before Run: every operation the plate machines, in its order, as Run includes it (its stage)
  * or leaves it out.
  */
@@ -911,6 +940,9 @@ export function RunStageList({
           />
         )}
       </li>
+      {subject && operations && (
+        <TurnBoardOverItem plate={subject.plate} operations={operations} />
+      )}
       {/* Before the first operation, or for a job whose plate is unknown here. */}
       {prompt && current < 0 && <li>{prompt}</li>}
       {subject &&
