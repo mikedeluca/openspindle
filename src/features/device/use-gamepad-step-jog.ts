@@ -3,6 +3,7 @@ import type { MachineSnapshot } from "@/machine/contract"
 import { useMachineHost, useMachineSnapshot } from "@/platform/machine"
 import { useGamepadDirectJog } from "./use-gamepad-direct-jog"
 import { log } from "@/app/errors/log"
+import { useRemoteGamepadFeed } from "@/platform/remote-gamepad"
 import { readController, StepGesture } from "./gamepad-step-input"
 import type { ControllerInput } from "./gamepad-step-input"
 
@@ -17,6 +18,14 @@ type Options = {
   cycleSpeed: () => void
   stop: () => Promise<MachineSnapshot>
 }
+
+const REMOTE = "remote:"
+
+const selectedKey = (controllers: ControllerInput[], selection: string) =>
+  (
+    controllers.find((entry) => entry.key === selection) ??
+    (selection ? null : (controllers[0] ?? null))
+  )?.key
 
 /** Every controller action uses a connection-bound machine-owned session. */
 export function useGamepadStepJog(options: Options) {
@@ -50,6 +59,10 @@ export function useGamepadStepJog(options: Options) {
     setNotice(message)
     direct.end(message, halt)
   }
+  // A paired panel's pad is one more source; gone, it disarms as a disconnected pad does.
+  const remote = useRemoteGamepadFeed(() =>
+    disarm("Controller disconnected — arm again")
+  )
   const direct = useGamepadDirectJog({
     machine,
     connectionId: options.connectionId,
@@ -209,9 +222,14 @@ export function useGamepadStepJog(options: Options) {
       if (now - lastFrame > 150 && armedRef.current)
         disarm("Controller disarmed — input delayed")
       lastFrame = now
-      const inputs = Array.from(navigator.getGamepads())
-        .filter((pad): pad is Gamepad => pad !== null && pad.connected)
-        .map(readController)
+      const inputs = [
+        ...Array.from(navigator.getGamepads())
+          .filter((pad): pad is Gamepad => pad !== null && pad.connected)
+          .map((pad) => readController(pad, `${pad.index}:${pad.id}`)),
+        ...remote
+          .readings(now)
+          .map((reading) => readController(reading, reading.key)),
+      ]
       const input =
         inputs.find((entry) => entry.key === selection) ??
         (selection ? null : (inputs[0] ?? null))
@@ -268,6 +286,12 @@ export function useGamepadStepJog(options: Options) {
     }
   }, [options.connectionId, selection, mode])
   const closeInput = useEffectEvent(() => disarm("Controller input ended"))
+  const armedRemote =
+    armed && selectedKey(controllers, selection)?.startsWith(REMOTE)
+  const reportArmed = useEffectEvent((value: boolean) =>
+    remote.reportArmed(value)
+  )
+  useEffect(() => reportArmed(armedRemote === true), [armedRemote])
   useEffect(() => {
     if (!options.directSupported) setMode("step")
   }, [options.directSupported])

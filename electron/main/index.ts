@@ -11,6 +11,8 @@ import { log } from "./diagnostics/log"
 import { DiagnosticsSettingsStore } from "./diagnostics/settings"
 import { MachineHost } from "./machine/machine-host"
 import { SimulatorService } from "./simulator/simulator-service"
+import { RemoteGamepadService } from "./remote-gamepad/remote-gamepad-service"
+import { FillaPanelService } from "./fillapanel/panel-service"
 import { MACHINE_STOP_ITEM, buildApplicationMenu } from "./menu"
 import { PcbService } from "./pcb/service"
 import { handleAppProtocol, registerAppScheme } from "./protocol"
@@ -177,6 +179,13 @@ function start(
   // That takes milliseconds; the window asks for its port to the machine process much later.
   void simulator.start().finally(() => machine.start())
   const pcb = new PcbService(app.getPath("userData"), currentWindow)
+  const remoteGamepad = new RemoteGamepadService(app.getPath("userData"))
+  void remoteGamepad.start()
+  const fillaPanel = new FillaPanelService(
+    app.getPath("userData"),
+    currentWindow,
+    remoteGamepad
+  )
   serveHostConnections({
     handlers: createHostHandlers({
       history,
@@ -191,6 +200,8 @@ function start(
       keptWorkspace,
       diagnostics,
       simulator,
+      remoteGamepad,
+      fillaPanel,
     }),
     isTrusted: trustedSender(currentWindow, entry.origin),
     machine: () => machine.connectApp(),
@@ -226,6 +237,7 @@ function start(
       fusion.dispose()
       machine.dispose()
       simulator.dispose()
+      remoteGamepad.dispose()
       pcb.dispose()
       log.info("Spinnvill quit")
       log.flushSync()

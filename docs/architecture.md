@@ -9,7 +9,7 @@ An RPC endpoint (`packages/rpc`) serves at most 64 calls at once per budget, a m
 ## Layers
 
 ```
-electron/main/        the main process: window, app:// protocol, menus, services, the machine process's host, the app's Z1 simulator, PCB conversion
+electron/main/        the main process: window, app:// protocol, menus, services, the machine process's host, the app's Z1 simulator, PCB conversion, the remote gamepad listener, the FillaPanel API client
 electron/machine/     the machine process: the machine controller, its Node ports and its program thread
 electron/preload/     a generic bridge that hands the renderer its RPC MessagePorts
 packages/rpc          typed RPC: Zod contracts, endpoints, cancellation, subscriptions, transports
@@ -112,6 +112,10 @@ Problems the user can act on are `Diagnostic`s. An error in the app's own code i
 PCB is a built-in operation kind. Its importer and editor (`src/features/pcb`) dispatch the same workspace commands as other features. Source files, settings, tools and generated NC stay in the operation; updates check the operation revision before saving. `src/domain/pcb` validates the source data and generation parameters.
 
 The typed `host.pcb` service invokes the local conversion service in `electron/main/pcb`. It discovers or uses a user-selected pcb2gcode executable, serializes conversion requests, bounds inputs, outputs and execution time, and cancels the child process when the request is cancelled. It has no machine access. The converter builds with the app; pcb2gcode is installed separately. See [pcb.md](pcb.md).
+
+## Network services of the main process
+
+The main process holds the app's own network services, each off the machine's path: the app's simulator, Fusion 360's loopback handshake, the [remote gamepad](remote-gamepad.md) listener (UDP, off by default, loopback unless the user chooses the local network; only the paired panel's sealed datagrams are accepted, read with Zod, and forwarded to the page as `remoteGamepad.input` events, where they feed the same gamepad poll as a local pad), and the [FillaPanel](fillapanel.md) API client (HTTP to a panel's own API on request, never to the machine). Secrets they keep (the Fusion token, the remote gamepad's pairing key, panels' admin tokens) are encrypted with the system's key store (`safeStorage`), never logged and never returned to the page.
 
 ## Patterns at a glance
 

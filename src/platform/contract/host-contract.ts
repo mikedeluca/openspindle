@@ -16,6 +16,8 @@ import { pcbMethods } from "./pcb"
 import { MenuCommandSchema } from "./menu"
 import { modelMethods } from "./models"
 import { simulatorMethods } from "./simulator"
+import { fillaPanelMethods } from "./fillapanel"
+import { remoteGamepadEvents, remoteGamepadMethods } from "./remote-gamepad"
 import { storageMethods } from "./storage"
 import { windowMethods } from "./window"
 import { fusionEvents, fusionMethods } from "./fusion"
@@ -49,10 +51,13 @@ export const hostContract = defineContract({
     ...diagnosticsMethods,
     ...fusionMethods,
     ...simulatorMethods,
+    ...remoteGamepadMethods,
+    ...fillaPanelMethods,
   },
   events: {
     ...diagnosticsEvents,
     ...fusionEvents,
+    ...remoteGamepadEvents,
     "menu.command": { params: z.undefined(), data: MenuCommandSchema },
     /** Files the system asked the app to open, as it opened them. */
     "files.opened": { params: z.undefined(), data: OpenedFilesSchema },

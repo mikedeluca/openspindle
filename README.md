@@ -23,7 +23,7 @@ Spinnvill keeps OpenSpindle's Makera Z1 controller, plate-based workspace, NC im
 | Simulation & 3D      | Stock-removal playback, V-bit geometry, selectable height-field/volumetric engines, reference models and layer controls |
 | Machine connectivity | Experimental USB serial alongside TCP/Wi-Fi, more resilient session handling                                            |
 | Machine protection   | Tool-setter visualization, clearance and spindle-start checks, bounded probing safeguards                               |
-| Operator controls    | SpaceMouse, gamepad Step jogging, live feed/spindle overrides and spindle fan control                                   |
+| Operator controls    | SpaceMouse, gamepad Step jogging (local or on a FillaPanel), live feed/spindle overrides and spindle fan control         |
 | Probing & metrology  | Optional guided setup, inspection, repeatability, probe-tip and Anchor 1 calibration                                    |
 | Job history          | Persistent archives of actual runs, original/prepared NC, frozen setup and optional camera images                       |
 | Always-on host       | Authenticated browser monitor, remote FreeCAD inbox, shared library and dual-camera timelapses                          |
@@ -84,10 +84,10 @@ See [Guided workshop](docs/guided-workshop.md#shared-freecad-tool-library), [Mod
 - More resilient TCP session handling and upload/readback timing; delayed status and uncertain command results are handled conservatively. No automatic USB/TCP failover or job resume.
 - Visualize the fixed tool setter on the bed, report its triggered state and check configured clearance against machine-coordinate motion, work offsets, G90/G91 and tool changes. Diagnostics identify offending G-code lines and offsets.
 - Guard tool measurement and spindle start against unsafe setter state. Compiled Makera Pattern jobs retract and move clear of the tool setter with the spindle stopped before spindle start. These checks reduce specific risks; they are not a general collision detector.
-- **SpaceMouse / SpaceNavigator** navigation with per-axis sensitivity and direction, dominant-axis mode and live input meters. Xbox-style gamepad finite Step controls on physical Z1 and Direct steering in the simulator only.
+- **SpaceMouse / SpaceNavigator** navigation with per-axis sensitivity and direction, dominant-axis mode and live input meters. Xbox-style gamepad finite Step controls on physical Z1 and Direct steering in the simulator only. A gamepad paired to a FillaPanel on the machine can drive the same controls over the network; the Device tab shows the panel, its machine and its gamepad, and sets up its Wi-Fi.
 - Feed/spindle override sliders during active jobs, spindle fan power control, more stable estimated finish time, improved camera fullscreen/transfer behaviour and firmware anchor-reply handling.
 
-See [USB serial](docs/usb-serial.md), [Device controls](docs/device-controls.md), [Design rules](docs/design-rules.md), [Gamepad controls](docs/gamepad-prototype.md) and [SpaceMouse navigation](#spacemouse-navigation).
+See [USB serial](docs/usb-serial.md), [Device controls](docs/device-controls.md), [FillaPanel](docs/fillapanel.md), [Remote gamepad](docs/remote-gamepad.md), [Design rules](docs/design-rules.md), [Gamepad controls](docs/gamepad-prototype.md) and [SpaceMouse navigation](#spacemouse-navigation).
 
 ### Guided probing and metrology
 

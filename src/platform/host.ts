@@ -43,6 +43,16 @@ import type {
 } from "./contract/files"
 import type { CameraEvent } from "./contract/machine-rpc"
 import type { SimulatorSettings, SimulatorStatus } from "./contract/simulator"
+import type {
+  RemoteGamepadInput,
+  RemoteGamepadSettings,
+  RemoteGamepadStatus,
+} from "./contract/remote-gamepad"
+import type {
+  PanelActionResult,
+  PanelStatus,
+  PanelWifi,
+} from "./contract/fillapanel"
 import type { BackupResult, StorageKey } from "./contract/storage"
 import type { MenuCommand } from "./contract/menu"
 import type {
@@ -215,6 +225,37 @@ export interface SimulatorHost {
 }
 
 /**
+ * A paired panel's gamepad, received by the main process (docs/remote-gamepad.md): another
+ * gamepad source for the Jog card.
+ */
+export interface RemoteGamepadHost {
+  status: () => Promise<RemoteGamepadStatus>
+  update: (
+    patch: Partial<RemoteGamepadSettings>
+  ) => Promise<RemoteGamepadStatus>
+  pair: (panelId: string, key: string) => Promise<RemoteGamepadStatus>
+  forget: () => Promise<RemoteGamepadStatus>
+  /** Fire and forget: whether the Jog card has the remote pad armed, for the panel to show. */
+  reportArmed: (armed: boolean) => void
+  subscribe: (listener: (status: RemoteGamepadStatus) => void) => () => void
+  /** Each accepted pad state, and `live: false` when the pad is gone. */
+  watchInput: (listener: (input: RemoteGamepadInput) => void) => () => void
+}
+
+/** A FillaPanel's own API, by its address (docs/fillapanel.md); never the machine. */
+export interface FillaPanelHost {
+  status: (host: string) => Promise<PanelStatus>
+  setToken: (host: string, token: string) => Promise<PanelActionResult>
+  forgetToken: (host: string) => Promise<PanelActionResult>
+  setWifi: (host: string, wifi: PanelWifi) => Promise<PanelActionResult>
+  reboot: (host: string) => Promise<PanelActionResult>
+  updateFirmware: (host: string) => Promise<PanelActionResult>
+  pairGamepad: (host: string) => Promise<PanelActionResult>
+  forgetGamepad: (host: string) => Promise<PanelActionResult>
+  linkGamepad: (host: string) => Promise<PanelActionResult>
+}
+
+/**
  * The main process and the machine process, as the renderer reaches them: every service is a
  * typed RPC call.
  */
@@ -230,4 +271,6 @@ export interface Host {
   readonly pcb: PcbHost
   readonly diagnostics: DiagnosticsHost
   readonly simulator: SimulatorHost
+  readonly remoteGamepad: RemoteGamepadHost
+  readonly fillaPanel: FillaPanelHost
 }

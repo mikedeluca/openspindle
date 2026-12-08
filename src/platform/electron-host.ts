@@ -149,5 +149,31 @@ export async function connectElectronHost(
       status: () => peer.call("simulator.status", undefined),
       update: (patch) => peer.call("simulator.update", patch),
     },
+    remoteGamepad: {
+      status: () => peer.call("remoteGamepad.status", undefined),
+      update: (patch) => peer.call("remoteGamepad.update", patch),
+      pair: (panelId, key) => peer.call("remoteGamepad.pair", { panelId, key }),
+      forget: () => peer.call("remoteGamepad.forget", undefined),
+      reportArmed: (armed) => {
+        peer.call("remoteGamepad.reportArmed", { armed }).catch(() => undefined)
+      },
+      subscribe: (listener) =>
+        peer.subscribe("remoteGamepad.changed", undefined, listener),
+      watchInput: (listener) =>
+        peer.subscribe("remoteGamepad.input", undefined, listener),
+    },
+    fillaPanel: {
+      status: (host) => peer.call("fillaPanel.status", { host }),
+      setToken: (host, token) =>
+        peer.call("fillaPanel.setToken", { host, token }),
+      forgetToken: (host) => peer.call("fillaPanel.forgetToken", { host }),
+      setWifi: (host, wifi) => peer.call("fillaPanel.setWifi", { host, wifi }),
+      reboot: (host) => peer.call("fillaPanel.reboot", { host }),
+      updateFirmware: (host) =>
+        peer.call("fillaPanel.updateFirmware", { host }),
+      pairGamepad: (host) => peer.call("fillaPanel.pairGamepad", { host }),
+      forgetGamepad: (host) => peer.call("fillaPanel.forgetGamepad", { host }),
+      linkGamepad: (host) => peer.call("fillaPanel.linkGamepad", { host }),
+    },
   }
 }

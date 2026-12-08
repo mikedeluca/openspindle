@@ -1,6 +1,6 @@
 # Gamepad controls
 
-An Xbox-style GameSir controller uses **Device → Jog → Gamepad**. Standard Xbox mapping is required; unsupported mappings stay input-monitor only. Explicitly arm with both sticks centred and LB, RB, L3, the D-pad and action buttons released. Opening the panel never moves the machine.
+An Xbox-style GameSir controller uses **Device → Jog → Gamepad**. Standard Xbox mapping is required; unsupported mappings stay input-monitor only. Explicitly arm with both sticks centred and LB, RB, L3, the D-pad and action buttons released. Opening the panel never moves the machine. A gamepad paired to a FillaPanel on the machine works the same way over the network ([Remote gamepad](remote-gamepad.md)).
 
 ## Physical Z1
 

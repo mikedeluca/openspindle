@@ -34,8 +34,8 @@ import { Button } from "@/components/ui/button"
 import { EmptyMedia } from "@/components/ui/empty"
 import { DEFAULT_KIT, kitForDevice } from "@/domain/fixtures/catalog"
 import { UsbPicker } from "./usb-picker"
-import { endpointLabel, isLocalIPv4 } from "@/machine/contract"
-import type { ConnectTarget } from "@/machine/contract"
+import { endpointLabel, isLocalIPv4, routeLabel } from "@/machine/contract"
+import type { ConnectTarget, NetworkDevice } from "@/machine/contract"
 import {
   machineErrorCode,
   machineKeys,
@@ -60,6 +60,30 @@ const targetId = (target: ConnectTarget) =>
   target.transport === "serial"
     ? target.portId
     : `${target.host}:${target.port}`
+
+/** How a route reaches its machine: through a bridge, or the machine's own network. */
+const routeName = (found: NetworkDevice) => {
+  if (found.bridge) return `via ${found.bridge.product}`
+  return found.network ?? "Direct"
+}
+
+/**
+ * The devices found, one machine per name: a machine reachable both through a bridge (a
+ * FillaPanel attached to it) and on its own address is one machine with two routes.
+ */
+function machinesOf(devices: readonly NetworkDevice[]) {
+  const machines = new Map<string, NetworkDevice[]>()
+  for (const found of devices) {
+    const routes = machines.get(found.name) ?? []
+    routes.push(found)
+    machines.set(found.name, routes)
+  }
+  return [...machines].map(([name, routes]) => ({
+    name,
+    // The bridge first: it is the wired route.
+    routes: routes.sort((a, b) => Number(!!b.bridge) - Number(!!a.bridge)),
+  }))
+}
 
 /** The controller refused the request until the user confirms it: the picker asks. */
 const needsConfirmation = (error: Error | null) =>
@@ -226,7 +250,7 @@ export function DevicePicker({ close }: { close: () => void }) {
         <DeviceItem
           model={device.model}
           name={device.name}
-          description={`${endpointLabel(device)} · Connected`}
+          description={`${routeLabel(device)} · Connected`}
         >
           <Button
             variant="outline"
@@ -273,32 +297,53 @@ export function DevicePicker({ close }: { close: () => void }) {
               {scanning ? "Searching for devices…" : "No devices found"}
             </FieldDescription>
           )}
-          {devices.map((found) => {
-            const id = targetId(found)
-            const connected = device !== null && targetId(device) === id
-            let label = "Connect"
-            if (connected) label = "Connected"
-            if (pendingId === id) label = "Connecting…"
+          {machinesOf(devices).map(({ name, routes }) => {
+            const connectedHere =
+              device !== null &&
+              routes.some((found) => targetId(found) === targetId(device))
             return (
               <DeviceItem
-                key={id}
-                model={connected ? device.model : null}
-                name={found.name}
-                description={found.busy && !connected ? `${id} · In use` : id}
+                key={name}
+                model={connectedHere ? device.model : null}
+                name={name}
+                description={routes
+                  .map((found) => {
+                    const id = targetId(found)
+                    const where = `${routeName(found)} · ${id}`
+                    const connected = device !== null && targetId(device) === id
+                    return found.busy && !connected
+                      ? `${where} · In use`
+                      : where
+                  })
+                  .join(" — ")}
               >
-                <Button
-                  variant="outline"
-                  disabled={busy || found.busy || connected}
-                  onClick={() =>
-                    connectTo({
-                      host: found.host,
-                      port: found.port,
-                      name: found.name,
-                    })
-                  }
-                >
-                  {label}
-                </Button>
+                <div className="flex flex-col gap-1">
+                  {routes.map((found) => {
+                    const id = targetId(found)
+                    const connected = device !== null && targetId(device) === id
+                    let label = "Connect"
+                    if (routes.length > 1) label = routeName(found)
+                    if (connected) label = "Connected"
+                    if (pendingId === id) label = "Connecting…"
+                    return (
+                      <Button
+                        key={id}
+                        variant="outline"
+                        disabled={busy || found.busy || connected}
+                        onClick={() =>
+                          connectTo({
+                            host: found.host,
+                            port: found.port,
+                            name: found.name,
+                            ...(found.bridge ? { bridge: found.bridge } : {}),
+                          })
+                        }
+                      >
+                        {label}
+                      </Button>
+                    )
+                  })}
+                </div>
               </DeviceItem>
             )
           })}

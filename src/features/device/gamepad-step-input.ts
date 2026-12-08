@@ -27,8 +27,19 @@ export type ControllerInput = {
   direction: StepDirection | null
 }
 
+/**
+ * What a controller reading needs of a pad: a browser Gamepad, or a remote pad a panel sends
+ * (`src/platform/remote-gamepad.ts`), read alike.
+ */
+export type PadReading = {
+  readonly id: string
+  readonly mapping: string
+  readonly axes: readonly number[]
+  readonly buttons: readonly { readonly pressed: boolean }[]
+}
+
 /** Standard Gamepad API layout: Xbox left stick, LB, B and D-pad. */
-export function readController(pad: Gamepad): ControllerInput {
+export function readController(pad: PadReading, key: string): ControllerInput {
   const pressed = (index: number) => pad.buttons[index]?.pressed === true
   const axesValid =
     pad.axes.length >= 4 && pad.axes.slice(0, 4).every(Number.isFinite)
@@ -79,7 +90,7 @@ export function readController(pad: Gamepad): ControllerInput {
     startHeld: pressed(0),
     spindleStopHeld: pressed(3),
     rpmDelta,
-    key: `${pad.index}:${pad.id}`,
+    key,
     name: pad.id,
     supported,
     x,

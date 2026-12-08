@@ -12,6 +12,8 @@ import type { UnsavedChanges } from "../services/unsaved-changes"
 import type { PcbService } from "../pcb/service"
 import type { Diagnostics } from "../diagnostics/diagnostics"
 import type { SimulatorService } from "../simulator/simulator-service"
+import type { RemoteGamepadService } from "../remote-gamepad/remote-gamepad-service"
+import type { FillaPanelService } from "../fillapanel/panel-service"
 
 export type HostServices = {
   readonly history: HistoryStore
@@ -26,6 +28,8 @@ export type HostServices = {
   readonly keptWorkspace: KeptWorkspace
   readonly diagnostics: Diagnostics
   readonly simulator: SimulatorService
+  readonly remoteGamepad: RemoteGamepadService
+  readonly fillaPanel: FillaPanelService
 }
 
 /** Maps every host-contract method and event onto a main-process service. */
@@ -91,6 +95,28 @@ export function createHostHandlers(
         services.pcb.generate(request, signal),
       "simulator.status": () => services.simulator.status(),
       "simulator.update": (patch) => services.simulator.update(patch),
+      "remoteGamepad.status": () => services.remoteGamepad.status(),
+      "remoteGamepad.update": (patch) => services.remoteGamepad.update(patch),
+      "remoteGamepad.pair": (pairing) => services.remoteGamepad.pair(pairing),
+      "remoteGamepad.forget": () => services.remoteGamepad.forget(),
+      "remoteGamepad.reportArmed": ({ armed }) =>
+        services.remoteGamepad.reportArmed(armed),
+      "fillaPanel.status": ({ host }) => services.fillaPanel.status(host),
+      "fillaPanel.setToken": ({ host, token }) =>
+        services.fillaPanel.setToken(host, token),
+      "fillaPanel.forgetToken": ({ host }) =>
+        services.fillaPanel.forgetToken(host),
+      "fillaPanel.setWifi": ({ host, wifi }) =>
+        services.fillaPanel.setWifi(host, wifi),
+      "fillaPanel.reboot": ({ host }) => services.fillaPanel.reboot(host),
+      "fillaPanel.updateFirmware": ({ host }) =>
+        services.fillaPanel.updateFirmware(host),
+      "fillaPanel.pairGamepad": ({ host }) =>
+        services.fillaPanel.pairGamepad(host),
+      "fillaPanel.forgetGamepad": ({ host }) =>
+        services.fillaPanel.forgetGamepad(host),
+      "fillaPanel.linkGamepad": ({ host }) =>
+        services.fillaPanel.linkGamepad(host),
     },
     events: {
       "fusion.changed": (_params, emit) => fusion.subscribe(emit),
@@ -98,6 +124,10 @@ export function createHostHandlers(
       "files.opened": (_params, emit) => openedFiles.subscribe(emit),
       "diagnostics.mainError": (_params, emit) =>
         diagnostics.reports.subscribe(emit),
+      "remoteGamepad.changed": (_params, emit) =>
+        services.remoteGamepad.subscribe(emit),
+      "remoteGamepad.input": (_params, emit) =>
+        services.remoteGamepad.watchInput(emit),
     },
   }
 }

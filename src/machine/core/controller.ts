@@ -413,13 +413,18 @@ export class MachineController {
     if (target.transport === "serial" || target.name !== undefined)
       return this.open(target, confirmed)
     const disconnects = this.disconnects
-    const name = await this.discovery.nameOf(target)
+    const found = await this.discovery.find(target)
     if (disconnects !== this.disconnects)
       throw new MachineError(
         "cancelled",
         "Disconnected before the device was connected."
       )
-    return this.open(name === null ? target : { ...target, name }, confirmed)
+    if (!found) return this.open(target, confirmed)
+    const named = { ...target, name: found.name }
+    return this.open(
+      found.bridge ? { ...named, bridge: found.bridge } : named,
+      confirmed
+    )
   }
 
   private open(
@@ -550,7 +555,12 @@ export class MachineController {
       }
       if (!restart.cancelled)
         void this.reconnectAfterReset(
-          { host: device.host, port: device.port, name: device.name },
+          {
+            host: device.host,
+            port: device.port,
+            name: device.name,
+            ...(device.bridge ? { bridge: device.bridge } : {}),
+          },
           restart
         )
     })
@@ -598,6 +608,7 @@ export class MachineController {
       host: device.host,
       port: device.port,
       name: device.name,
+      ...(device.bridge ? { bridge: device.bridge } : {}),
     }
     const inherited: Inherited = {
       lockout: lost.lockout,

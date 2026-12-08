@@ -1,6 +1,12 @@
 import { useRef, useState } from "react"
 import type { CSSProperties } from "react"
-import { CircuitBoard, Lock, Mouse, SlidersHorizontal } from "lucide-react"
+import {
+  CircuitBoard,
+  Gamepad2,
+  Lock,
+  Mouse,
+  SlidersHorizontal,
+} from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -17,9 +23,11 @@ import {
 import { GeneralSettings } from "./general-settings"
 import { PrivacySettings } from "./privacy-settings"
 import { SpaceMouseSettings } from "./spacemouse-settings"
+import { RemoteGamepadSettings } from "./remote-gamepad-settings"
 import { PcbSettings } from "@/features/pcb/pcb-settings"
 
-export type SettingsSection = "general" | "spacemouse" | "pcb" | "privacy"
+export type SettingsSection =
+  "general" | "spacemouse" | "remote-gamepad" | "pcb" | "privacy"
 
 const SECTIONS: ReadonlyArray<{
   id: SettingsSection
@@ -28,6 +36,7 @@ const SECTIONS: ReadonlyArray<{
 }> = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "spacemouse", label: "SpaceMouse", icon: Mouse },
+  { id: "remote-gamepad", label: "Remote gamepad", icon: Gamepad2 },
   { id: "pcb", label: "PCB", icon: CircuitBoard },
   { id: "privacy", label: "Privacy", icon: Lock },
 ]
@@ -38,6 +47,8 @@ function SectionContent({ section }: { section: SettingsSection }) {
       return <GeneralSettings />
     case "spacemouse":
       return <SpaceMouseSettings />
+    case "remote-gamepad":
+      return <RemoteGamepadSettings />
     case "pcb":
       return <PcbSettings />
     case "privacy":

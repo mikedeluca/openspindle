@@ -10,11 +10,26 @@ import { TelemetrySchema } from "./telemetry.ts"
 export const MachineModelSchema = DisplayNameSchema
 export type MachineModel = z.infer<typeof MachineModelSchema>
 
+/**
+ * A device on the network that relays to a machine, such as a panel attached to it: the route
+ * to the machine goes through it. The machine keeps its own name, so a route through a bridge
+ * and the machine's own address are one machine.
+ */
+export const BridgeSchema = z.strictObject({
+  /** What relays, such as FillaPanel. */
+  product: DisplayNameSchema,
+  /** The name it announces itself by. */
+  name: DisplayNameSchema,
+})
+export type Bridge = z.infer<typeof BridgeSchema>
+
 export const TcpTargetSchema = z.strictObject({
   transport: z.literal("tcp").optional(),
   host: LocalIPv4Schema,
   port: PortSchema,
   name: DisplayNameSchema.optional(),
+  /** The bridge the address is, when it is not the machine itself. */
+  bridge: BridgeSchema.optional(),
 })
 export const SerialTargetSchema = z.strictObject({
   transport: z.literal("serial"),
@@ -60,10 +75,15 @@ export const DisconnectRequestSchema = z.strictObject({
 export type DisconnectRequest = z.infer<typeof DisconnectRequestSchema>
 
 export const NetworkDeviceSchema = z.object({
+  /** The machine's name; a bridge announces the name of the machine it relays to. */
   name: DisplayNameSchema,
   host: LocalIPv4Schema,
   port: PortSchema,
   busy: z.boolean(),
+  /** Set when the announcement is a bridge's rather than the machine's own. */
+  bridge: BridgeSchema.optional(),
+  /** The network the machine's own address is on, where its firmware adapter knows it. */
+  network: DisplayNameSchema.optional(),
 })
 export type NetworkDevice = z.infer<typeof NetworkDeviceSchema>
 
@@ -74,6 +94,7 @@ export const ConnectedDeviceSchema = z.union([
     host: LocalIPv4Schema,
     port: PortSchema,
     model: MachineModelSchema,
+    bridge: BridgeSchema.optional(),
   }),
   SerialTargetSchema.omit({ profile: true }).extend({
     name: DisplayNameSchema,
@@ -99,6 +120,12 @@ export function endpointLabel(target: ConnectTarget | ConnectedDevice) {
   if (target.transport === "serial")
     return target.pathHint ? `USB · ${target.pathHint}` : "USB serial"
   return `${target.host}:${target.port}`
+}
+/** How the connection reaches the machine: its address, and the bridge it goes through. */
+export function routeLabel(target: ConnectTarget | ConnectedDevice) {
+  if (target.transport !== "serial" && target.bridge)
+    return `via ${target.bridge.product} · ${endpointLabel(target)}`
+  return endpointLabel(target)
 }
 function associatedProfile(target: ConnectTarget | ConnectedDevice) {
   if ("profile" in target) return target.profile?.id
