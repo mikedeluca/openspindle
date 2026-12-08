@@ -14,6 +14,7 @@ import type {
 import { CLEARANCE_Z } from "../../../domain/fixtures/makera-z1/work-envelope.ts"
 import type { CommandPlan, FirmwareRules, Identity } from "../adapter.ts"
 import { FRAME_TYPES } from "./codec.ts"
+import { lineStartsSpindle } from "./dialect.ts"
 
 const MM_PER_INCH = 25.4
 const axisKey = (axis: Axis) => axis.toLowerCase() as "x" | "y" | "z"
@@ -554,6 +555,8 @@ export const makeraRules: FirmwareRules = {
       return "The device does not report its bed-clean mode; job completion cannot be verified."
     return toolSetterReason(telemetry)
   },
+
+  startsSpindle: lineStartsSpindle,
 
   readHeightMap(telemetry, job: JobState | null) {
     if (job?.wait?.reason === "program-pause" && telemetry.state === "Pause")

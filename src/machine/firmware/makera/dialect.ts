@@ -34,6 +34,19 @@ const changesTool = (block: NcBlock) =>
 const startsSpindle = (word: NcWord) =>
   word.letter === "M" && (word.value === 3 || word.value === 4)
 
+/** An M3 or M4 word anywhere on the line, as the dispatcher would find it even in a line we cannot read. */
+const SPINDLE_WORD = /(?:^|[^A-Z])M\s*0*[34](?![\d.])/
+
+/**
+ * Whether a typed line starts the spindle: SpindleControl turns it on for M3 (with laser mode
+ * on, Laser.cpp switches the laser on instead); the Z1 ignores M4, which is refused alike.
+ */
+export function lineStartsSpindle(line: string): boolean {
+  const block = readNcBlock(line)
+  if (block.words.some(startsSpindle)) return true
+  return SPINDLE_WORD.test(line.toUpperCase())
+}
+
 /**
  * M321 enters laser mode with a tool change to the laser module (`M6 T8888`, Laser.cpp), which
  * measures it on the tool setter; M321.2 enters it without one.

@@ -42,12 +42,29 @@ Every request passes one admission chain, the command rules (`contract/command-r
 
 1. a verified connection, and no lockout (an earlier outcome that is unknown);
 2. fresh status (at most 5 s old);
-3. no other operation in progress (the controller runs one at a time; nothing queues);
-4. while a program streams, only light, beep, overrides, pause, resume and tool confirmation are admitted, anchor and height-map reads are **deferred** until the program ends, and configuration transfers, writing the anchors or a typed console line are refused;
-5. the capability is reported by the machine (for example, no tool confirmation on ATC machines);
-6. the firmware's machine-state rules (`firmware/makera/commands.ts`).
+3. no spindle start while the laser module is installed (`machine/laser-installed`, [below](#laser-module-installed));
+4. no other operation in progress (the controller runs one at a time; nothing queues);
+5. while a program streams, only light, beep, overrides, pause, resume and tool confirmation are admitted, anchor and height-map reads are **deferred** until the program ends, and configuration transfers, writing the anchors or a typed console line are refused;
+6. the capability is reported by the machine (for example, no tool confirmation on ATC machines);
+7. the firmware's machine-state rules (`firmware/makera/commands.ts`).
 
-The same chain produces `snapshot.availability`, so every disabled control shows the exact reason the controller would refuse it. Stop needs a connection and something to stop (`machine/stop-needed`): a lockout to confirm, an operation in progress, a program, or a machine not freshly reporting Idle. On the Z1 Stop halts the controller into an alarm, so on an idle machine it would only leave it to unlock. Machine › Stop follows the same availability. Reset needs a connection, fresh status, no lockout and no running program or operation. A typed console line goes in any machine state: the firmware answers what it will not run.
+The same chain produces `snapshot.availability`, so every disabled control shows the exact reason the controller would refuse it. Stop needs a connection and something to stop (`machine/stop-needed`): a lockout to confirm, an operation in progress, a program, or a machine not freshly reporting Idle. On the Z1 Stop halts the controller into an alarm, so on an idle machine it would only leave it to unlock. Machine › Stop follows the same availability. Reset needs a connection, fresh status, no lockout and no running program or operation. A typed console line goes in any machine state: the firmware answers what it will not run. The one exception is a line that starts the spindle while the laser module is installed.
+
+### Laser module installed
+
+While the machine reports the laser module in the spindle, nothing in Spinnvill starts the spindle, whatever else is true, a running job included. The Z1's firmware adapter decides it from the status: laser mode on (status `L:1,…`) or tool `T8888`, the number the firmware gives the module. Then the command rule `machine/laser-installed` refuses, with the reason **The laser module is installed — the spindle can't run**:
+
+- **Start** and **Apply** on the Spindle card (and its Target speed field, disabled with them);
+- the gamepad's **A** (the controller's spindle availability says the same, and its help no longer offers it);
+- a typed console line with `M3` or `M4` in it, as the Z1 dispatcher would read it. In laser mode the Z1 takes `M3` as switching the **laser** on (`Laser.cpp`), so a typed `M3` would fire it.
+
+**Follow spindle** stays: it only lets the vacuum follow the spindle (or, in laser mode, the laser) and starts nothing.
+
+The firmware itself (MakeraZ1Firmware `SpindleControl.cpp`) refuses `M3` outside laser mode unless the tool is from 1 to 999: with `T8888` it halts with `ERROR: No tool or probe tool!`. In laser mode it leaves `M3`/`M5` to `Laser.cpp`. Spinnvill's own rules already refused a spindle start for a tool outside 1–999 and in laser mode (`firmware/makera/commands.ts`), but only behind the job and state rules, so a reason about the job could show instead; the laser rule now comes first and says what is wrong.
+
+With the module in, the readings are the laser's: the Live machine status shows **Laser** and its output in percent (status `L` power) instead of spindle rpm, the Spindle card shows **Laser** and **Power scale** instead of Actual and Requested rpm, and the Job tab's overlay shows the laser's power. The Z1's spindle override (`M223`) does not apply to the laser, which follows its own power scale (`M325`): the Overrides card hides **Spindle override** and shows **Laser power scale** as the machine reports it. The feed override applies to the laser's moves as to any.
+
+**Feed rate** is the status `F` field's first value: the speed of the move the machine is making now as its planner set it (Kernel.cpp `get_current_feedrate`, ×60 to mm/min), 0 while the machine stands still. It is the F of a cut and the rapid rate (3000 mm/min by default) on a `G0` travel; the second value, which Spinnvill does not show as the feed, is the modal F (or the rapid rate after a `G0`), not a maximum.
 
 Reads are shared by kind (anchors, height map). A read asked for while one of its kind runs joins it instead of being refused as busy, and one the chain defers joins the read of its kind that waits already, so the deferred list holds at most one per kind. One read answers every caller; a caller that cancels withdraws only itself, and a deferred read that every caller left is dropped.
 

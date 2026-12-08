@@ -6,6 +6,8 @@ Spinnvill runs the Makera Z1 Laser Module (5 W, 450 nm) in three kinds of operat
 
 A 450 nm laser at 5 W blinds in an instant, by direct or reflected light, and burns skin. Copper reflects it. Wear goggles rated for 450 nm (OD 4 or better) whenever the laser can fire, keep the Z1's enclosure closed, and keep everyone else out of the room or behind the enclosure. Burning solder mask and laminate gives off fumes: run extraction. Never leave a laser job unattended. Stop is not an emergency stop.
 
+While the machine reports the laser module installed, Spinnvill never starts the spindle: Start, the gamepad's A and a typed `M3` are refused (in laser mode `M3` would switch the laser on), and the Device page reads the laser's power instead of spindle rpm ([device controls](device-controls.md#laser-module-installed)).
+
 ## The module
 
 The module mounts in the spindle's collet like a tool and never turns. Its cable plugs into the 3-pin socket at the top right of the spindle housing, and its air tube onto the air assist. The tool library's **Makera Z1 Laser Module** (`public/tool-libraries/makera-laser.json`) is a tool of type **Laser**, with its power (W) and wavelength (nm). Its **Spot size** is its diameter: Makera does not publish one, so enter yours (measure a single burnt line at focus) before generating PCB laser operations, which take their spot size from it.

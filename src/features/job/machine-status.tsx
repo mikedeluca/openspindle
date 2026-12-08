@@ -1,4 +1,4 @@
-import { Fan, Gauge, RotateCw, Thermometer, Wind } from "lucide-react"
+import { Fan, Gauge, RotateCw, Thermometer, Wind, Zap } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import type { Telemetry } from "@/machine/contract"
 import { numberText } from "@/features/device/device-format"
@@ -37,12 +37,21 @@ export function MachineStatusCard({
             </dt>
             <dd>{numberText(telemetry.spindleTemperature, 1)}</dd>
           </div>
-          <div className="contents" title="Spindle speed, rpm">
-            <dt aria-label="Spindle speed, rpm">
-              <RotateCw size={14} />
-            </dt>
-            <dd>{numberText(telemetry.spindleRpm)}</dd>
-          </div>
+          {telemetry.laserInstalled === true ? (
+            <div className="contents" title="Laser power, %">
+              <dt aria-label="Laser power, %">
+                <Zap size={14} />
+              </dt>
+              <dd>{numberText(telemetry.laserPower)}</dd>
+            </div>
+          ) : (
+            <div className="contents" title="Spindle speed, rpm">
+              <dt aria-label="Spindle speed, rpm">
+                <RotateCw size={14} />
+              </dt>
+              <dd>{numberText(telemetry.spindleRpm)}</dd>
+            </div>
+          )}
           <div className="contents" title="Vacuum power, %">
             <dt aria-label="Vacuum power, %">
               <Fan size={14} />

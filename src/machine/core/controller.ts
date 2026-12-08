@@ -30,6 +30,7 @@ import {
   AnchorConfigurationSchema,
   WriteConfigurationRequestSchema,
   disconnectedSnapshot,
+  LASER_INSTALLED_REASON,
   isJobActive,
   isSimulator,
   isTerminalJobPhase,
@@ -44,6 +45,7 @@ import {
 import type {
   Activity,
   AnchorConfiguration,
+  Availability,
   ConnectTarget,
   ConsoleEntry,
   HeightMap,
@@ -957,7 +959,7 @@ export class MachineController {
     this.probeSignal.invalidate()
     const issue = this.executionIssue({ kind: "console", source: line })
     if (issue) throw new MachineError("refused", issue)
-    this.admitNow({ key: "console" })
+    this.admitNow({ key: "console", source: line })
     await this.operate("command", "Console command", (context) =>
       sendConsoleLine(context, line)
     )
@@ -1965,6 +1967,14 @@ export class MachineController {
     return this.adapter.configuration?.[kind] ?? null
   }
 
+  /** The gamepad's spindle start: never with the laser module in (docs/device-controls.md). */
+  private gamepadSpindle(inactive: Availability): Availability {
+    const owned = this.direct?.owner.availability("spindle") ?? inactive
+    const telemetry = this.session?.store.telemetry
+    if (!owned.allowed || telemetry?.laserInstalled !== true) return owned
+    return { allowed: false, deferred: false, reason: LASER_INSTALLED_REASON }
+  }
+
   private admissionContext(): AdmissionContext {
     const session = this.session?.ready ? this.session : null
     const telemetry = session?.healthy ? session.store.telemetry : null
@@ -2322,7 +2332,7 @@ export class MachineController {
             ? this.direct.owner.targetRpm
             : null,
         step: this.direct?.owner.availability("step") ?? inactive,
-        spindle: this.direct?.owner.availability("spindle") ?? inactive,
+        spindle: this.gamepadSpindle(inactive),
       },
       connection: {
         id: ready ? this.connectionId(ready) : null,
