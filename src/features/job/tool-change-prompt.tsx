@@ -1,4 +1,5 @@
 import { createAtom, useSelector } from "@tanstack/react-store"
+import { Play } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -110,10 +111,10 @@ function ToolChangeDialog({
           {stop && <StopButton action={stop} />}
           <MachineActionButton
             action={confirm}
-            label="Confirm"
+            label="Confirm installed"
             pendingLabel="Confirming…"
             variant="default"
-            icon={null}
+            icon={<Play data-icon="inline-start" />}
           />
         </AlertDialogFooter>
       </AlertDialogContent>
