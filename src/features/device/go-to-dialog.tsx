@@ -128,7 +128,30 @@ const pointIntent = (plate: Plate, point: SetupPoint): PointIntent => ({
   action: "xy",
 })
 
-/** The plate's points, grouped by its drawn items, then the stored anchors. */
+/**
+ * Each dowel-hole operation's holes, where its pins stand: at the hole's work X and Y from the
+ * plate's work origin, on the bed like the plate's other points.
+ */
+function dowelGroups(plate: Plate): { label: string; points: SetupPoint[] }[] {
+  const origin = plate.setup.workOrigin
+  return plate.operations.flatMap((operation) => {
+    const { source } = operation
+    if (source.kind !== "dowel-holes") return []
+    const points = source.params.points.map((hole, index): SetupPoint => {
+      const name = `Pin ${index + 1}`
+      return {
+        key: `dowel/${operation.id}/${index}`,
+        item: null,
+        label: `${operation.name} · ${name}`,
+        name,
+        position: [origin[0] + hole.x, origin[1] + hole.y, origin[2]],
+      }
+    })
+    return [{ label: operation.name, points }]
+  })
+}
+
+/** The plate's points, grouped by its drawn items, its dowel holes, then the stored anchors. */
 function pointGroups(
   plate: Plate,
   points: readonly SetupPoint[],
@@ -144,6 +167,8 @@ function pointGroups(
       .filter((point) => point.item && setupItemKey(point.item) === item.key)
       .map(entry),
   }))
+  for (const group of dowelGroups(plate))
+    groups.push({ label: group.label, points: group.points.map(entry) })
   groups.push({
     label: "Anchors",
     points: points.filter((point) => !point.item).map(entry),
