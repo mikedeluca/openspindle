@@ -3,10 +3,13 @@ import { readFile, stat } from "node:fs/promises"
 import path from "node:path"
 import { dialog } from "electron"
 import type { BrowserWindow, OpenDialogOptions } from "electron"
+import { RpcError } from "@spinnvill/rpc"
 import { z } from "zod"
 import {
   FILLAPANEL_HTTP_PORT,
   FILLAPANEL_MAX_IMAGE_BYTES,
+  FILLAPANEL_MAX_LOG_BYTES,
+  FILLAPANEL_MAX_SCREEN_BYTES,
   PanelErrorSchema,
   PanelInfoSchema,
   PanelTokenSchema,
@@ -14,6 +17,8 @@ import {
 import type {
   PanelActionResult,
   PanelInfo,
+  PanelLog,
+  PanelScreen,
   PanelStatus,
   PanelWifi,
 } from "../../../src/platform/contract/fillapanel"
@@ -56,6 +61,61 @@ function failure(error: unknown): string {
   return "The panel could not be reached."
 }
 
+/** The body, or null once it is longer than `max` bytes (reading stops there). */
+async function readCapped(
+  response: globalThis.Response,
+  max: number
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const declared = Number(response.headers.get("Content-Length") ?? "0")
+  if (declared > max || !response.body) {
+    await response.body?.cancel()
+    return declared > max ? null : new Uint8Array(0)
+  }
+  const reader = response.body.getReader()
+  const parts: Uint8Array[] = []
+  let length = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    length += value.byteLength
+    if (length > max) {
+      await reader.cancel()
+      return null
+    }
+    parts.push(value)
+  }
+  const bytes = new Uint8Array(length)
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.byteLength
+  }
+  return bytes
+}
+
+/** A GET of something other than JSON: the status, the headers and the bounded body. */
+async function fetchBytes(
+  host: string,
+  pathname: string,
+  max: number,
+  timeoutMs = READ_MS
+) {
+  const response = await fetch(
+    `http://${host}:${FILLAPANEL_HTTP_PORT}/api/v1${pathname}`,
+    { redirect: "error", signal: AbortSignal.timeout(timeoutMs) }
+  )
+  return {
+    status: response.status,
+    headers: response.headers,
+    bytes: await readCapped(response, max),
+  }
+}
+
+const OffsetSchema = z
+  .string()
+  .regex(/^\d{1,15}$/)
+  .transform(Number)
+
 /** HTTP to the panel's API only: no redirects, a time limit, a bounded answer. */
 async function request(
   host: string,
@@ -82,9 +142,8 @@ async function request(
       signal: AbortSignal.timeout(options.timeoutMs ?? READ_MS),
     }
   )
-  const buffer = await response.arrayBuffer()
-  if (buffer.byteLength > MAX_RESPONSE_BYTES)
-    return { status: response.status, body: null }
+  const buffer = await readCapped(response, MAX_RESPONSE_BYTES)
+  if (!buffer) return { status: response.status, body: null }
   const text = new TextDecoder().decode(buffer)
   try {
     return { status: response.status, body: JSON.parse(text) as unknown }
@@ -296,13 +355,17 @@ export class FillaPanelService {
     host: string,
     what: string,
     idleOnly: boolean,
-    send: (token: string, info: PanelInfo) => Promise<Response>
+    send: (token: string | undefined, info: PanelInfo) => Promise<Response>
   ): Promise<PanelActionResult> {
     const read = await this.info(host)
     if ("error" in read) return refused(read.error)
     const { info } = read
-    const token = (await this.loadTokens())[info.id]
-    if (!token) return refused("Enter the panel's admin token first.")
+    // A panel without an admin token is open, as the Z1 itself is: no token is sent.
+    let token: string | undefined
+    if (info.adminConfigured) {
+      token = (await this.loadTokens())[info.id]
+      if (!token) return refused("Enter the panel's admin token first.")
+    }
     if (idleOnly && !info.idle.ok)
       return refused(info.idle.reason ?? "The panel is busy.")
     log.info(`FillaPanel ${info.id}: ${what} requested`)
@@ -319,6 +382,79 @@ export class FillaPanelService {
       log.warn(`FillaPanel ${info.id}: ${what} failed`, failure(error))
       return refused(failure(error))
     }
+  }
+
+  /** The panel's log after an offset; open on every panel. */
+  async log(host: string, since: number): Promise<PanelLog> {
+    let read: Awaited<ReturnType<typeof fetchBytes>>
+    try {
+      read = await fetchBytes(
+        host,
+        `/log?since=${since}`,
+        FILLAPANEL_MAX_LOG_BYTES
+      )
+    } catch (error) {
+      throw new RpcError("UNAVAILABLE", failure(error))
+    }
+    if (read.status !== 200)
+      throw new RpcError(
+        "UNAVAILABLE",
+        `The panel answered HTTP ${read.status} for its log.`
+      )
+    if (!read.bytes)
+      throw new RpcError("UNAVAILABLE", "The panel's log answer is too large.")
+    const first = OffsetSchema.safeParse(read.headers.get("X-Log-First"))
+    const next = OffsetSchema.safeParse(read.headers.get("X-Log-Next"))
+    if (!first.success || !next.success)
+      throw new RpcError(
+        "UNAVAILABLE",
+        "The panel's log answer has no offsets."
+      )
+    return {
+      text: new TextDecoder().decode(read.bytes),
+      first: first.data,
+      next: next.data,
+    }
+  }
+
+  /** What the panel's display shows now, as the BMP it serves; open on every panel. */
+  async screen(host: string): Promise<PanelScreen> {
+    let read: Awaited<ReturnType<typeof fetchBytes>>
+    try {
+      read = await fetchBytes(
+        host,
+        "/screen",
+        FILLAPANEL_MAX_SCREEN_BYTES,
+        WRITE_MS
+      )
+    } catch (error) {
+      throw new RpcError("UNAVAILABLE", failure(error))
+    }
+    if (read.status !== 200)
+      throw new RpcError(
+        "UNAVAILABLE",
+        `The panel answered HTTP ${read.status} for its screen.`
+      )
+    const type = read.headers.get("Content-Type") ?? ""
+    if (!/^image\/(?:bmp|x-ms-bmp)\b/i.test(type))
+      throw new RpcError(
+        "UNAVAILABLE",
+        "The panel's screen is not a BMP image."
+      )
+    const bytes = read.bytes
+    if (!bytes)
+      throw new RpcError(
+        "UNAVAILABLE",
+        "The panel's screen image is too large."
+      )
+    // A BMP starts with "BM".
+    if (bytes.byteLength < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d)
+      throw new RpcError(
+        "UNAVAILABLE",
+        "The panel's screen is not a BMP image."
+      )
+    const seq = OffsetSchema.safeParse(read.headers.get("X-Screen-Seq"))
+    return { bmp: bytes, seq: seq.success ? seq.data : null }
   }
 
   private async info(

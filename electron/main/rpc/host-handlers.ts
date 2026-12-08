@@ -109,6 +109,9 @@ export function createHostHandlers(
       "fillaPanel.setWifi": ({ host, wifi }) =>
         services.fillaPanel.setWifi(host, wifi),
       "fillaPanel.reboot": ({ host }) => services.fillaPanel.reboot(host),
+      "fillaPanel.log": ({ host, since }) =>
+        services.fillaPanel.log(host, since),
+      "fillaPanel.screen": ({ host }) => services.fillaPanel.screen(host),
       "fillaPanel.updateFirmware": ({ host }) =>
         services.fillaPanel.updateFirmware(host),
       "fillaPanel.pairGamepad": ({ host }) =>

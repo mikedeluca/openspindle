@@ -50,6 +50,8 @@ import type {
 } from "./contract/remote-gamepad"
 import type {
   PanelActionResult,
+  PanelLog,
+  PanelScreen,
   PanelStatus,
   PanelWifi,
 } from "./contract/fillapanel"
@@ -249,6 +251,8 @@ export interface FillaPanelHost {
   forgetToken: (host: string) => Promise<PanelActionResult>
   setWifi: (host: string, wifi: PanelWifi) => Promise<PanelActionResult>
   reboot: (host: string) => Promise<PanelActionResult>
+  log: (host: string, since: number) => Promise<PanelLog>
+  screen: (host: string) => Promise<PanelScreen>
   updateFirmware: (host: string) => Promise<PanelActionResult>
   pairGamepad: (host: string) => Promise<PanelActionResult>
   forgetGamepad: (host: string) => Promise<PanelActionResult>

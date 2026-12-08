@@ -31,7 +31,7 @@ export type PanelRequest =
   | { readonly kind: "linkGamepad" }
 
 function send(
-  panel: FillaPanelHost,
+  panel: Omit<FillaPanelHost, "log" | "screen">,
   host: string,
   request: PanelRequest
 ): Promise<PanelActionResult> {

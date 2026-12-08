@@ -169,6 +169,8 @@ export async function connectElectronHost(
       forgetToken: (host) => peer.call("fillaPanel.forgetToken", { host }),
       setWifi: (host, wifi) => peer.call("fillaPanel.setWifi", { host, wifi }),
       reboot: (host) => peer.call("fillaPanel.reboot", { host }),
+      log: (host, since) => peer.call("fillaPanel.log", { host, since }),
+      screen: (host) => peer.call("fillaPanel.screen", { host }),
       updateFirmware: (host) =>
         peer.call("fillaPanel.updateFirmware", { host }),
       pairGamepad: (host) => peer.call("fillaPanel.pairGamepad", { host }),

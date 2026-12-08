@@ -37,6 +37,7 @@ import type { PanelRequest } from "@/platform/fillapanel"
 import { useMachineHost } from "@/platform/machine"
 import { useRemoteGamepadStatus } from "@/platform/remote-gamepad"
 import { ControlCard } from "./device-control-card"
+import { FillaPanelHalo } from "./fillapanel-halo"
 
 const TokenFormSchema = z.object({ token: PanelTokenSchema })
 
@@ -190,7 +191,9 @@ function PanelActions({
   pending: boolean
 }) {
   const [confirmReboot, setConfirmReboot] = useState(false)
-  if (!status.hasToken) return <TokenForm send={send} pending={pending} />
+  // A panel without an admin token is open, as the Z1 is: its changes need none.
+  if (info.adminConfigured && !status.hasToken)
+    return <TokenForm send={send} pending={pending} />
   const busy = info.idle.ok ? null : (info.idle.reason ?? "The panel is busy.")
   const updating =
     info.system.state === "normal"
@@ -261,14 +264,16 @@ function PanelActions({
             Link to this Spinnvill
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={() => send({ kind: "forgetToken" })}
-        >
-          Forget token
-        </Button>
+        {info.adminConfigured && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => send({ kind: "forgetToken" })}
+          >
+            Forget token
+          </Button>
+        )}
       </div>
       <AlertDialog open={confirmReboot} onOpenChange={setConfirmReboot}>
         <AlertDialogContent>
@@ -321,9 +326,18 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
       icon={<PanelTop size={16} />}
       action={
         info && (
-          <Badge variant="secondary" className="font-numeric">
-            {info.version}
-          </Badge>
+          <span className="flex items-center gap-2">
+            {info.halo && (
+              <FillaPanelHalo
+                halo={info.halo}
+                shape="circle"
+                className="size-5"
+              />
+            )}
+            <Badge variant="secondary" className="font-numeric">
+              {info.version}
+            </Badge>
+          </span>
         )
       }
     >
@@ -360,13 +374,23 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
               {info.system.progress >= 0 && ` · ${info.system.progress}%`}
             </FieldDescription>
           )}
-          {!info.adminConfigured && (
-            <FieldDescription>
-              The panel has no admin token set, so it accepts no changes. Set
-              one on the panel.
-            </FieldDescription>
-          )}
-          {current && info.adminConfigured && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => openDialog({ kind: "fillapanel-screen", host })}
+            >
+              Screen
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => openDialog({ kind: "fillapanel-log", host })}
+            >
+              Log
+            </Button>
+          </div>
+          {current && (
             <PanelActions
               status={current}
               info={info}

@@ -20,6 +20,8 @@ import { HeightMapDialog } from "@/features/device/height-map-dialog"
 import { SetOriginDialog } from "@/features/device/set-origin-dialog"
 import { GoToDialog } from "@/features/device/go-to-dialog"
 import { FillaPanelWifiDialog } from "@/features/device/fillapanel-wifi-dialog"
+import { FillaPanelLogDialog } from "@/features/device/fillapanel-log-dialog"
+import { FillaPanelScreenDialog } from "@/features/device/fillapanel-screen-dialog"
 import { GCodeGlossaryDialog } from "@/features/glossary/gcode-glossary-dialog"
 import { ModelsDialog } from "@/features/models/models-dialog"
 import { AddOperationDialog } from "@/features/prepare/add-operation/add-operation-dialog"
@@ -126,6 +128,10 @@ function OpenDialog({ dialog }: { dialog: WorkspaceDialog }) {
       return <GoToDialog onClose={closeDialog} />
     case "fillapanel-wifi":
       return <FillaPanelWifiDialog host={dialog.host} onClose={closeDialog} />
+    case "fillapanel-log":
+      return <FillaPanelLogDialog host={dialog.host} onClose={closeDialog} />
+    case "fillapanel-screen":
+      return <FillaPanelScreenDialog host={dialog.host} onClose={closeDialog} />
     case "stock":
       return <StockDialog plateId={dialog.plateId} onClose={closeDialog} />
     case "add-fixture":

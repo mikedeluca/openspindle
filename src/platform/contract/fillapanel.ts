@@ -10,10 +10,34 @@ import { RemotePanelIdSchema } from "./remote-gamepad-wire.ts"
 export const FILLAPANEL_API = 1
 export const FILLAPANEL_HTTP_PORT = 80
 /** The largest firmware image Spinnvill sends a panel. */
-export const FILLAPANEL_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+export const FILLAPANEL_MAX_IMAGE_BYTES = 4 * 1024 * 1024
+/** The most log text one read returns; the panel holds 64 KB by default. */
+export const FILLAPANEL_MAX_LOG_BYTES = 512 * 1024
+/** The largest screen image accepted (800×480 at 16 bits is about 770 KB). */
+export const FILLAPANEL_MAX_SCREEN_BYTES = 2 * 1024 * 1024
 
 const Text = (max: number) => z.string().max(max)
 const Dbm = z.int().min(-127).max(0).nullable()
+
+const ColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+
+export const HALO_PATTERNS = [
+  "off",
+  "solid",
+  "breathe",
+  "chase",
+  "blink",
+  "split",
+] as const
+
+export const PanelHaloSchema = z.object({
+  pattern: z.enum(HALO_PATTERNS),
+  color: ColorSchema,
+  color2: ColorSchema,
+  brightness: z.int().min(0).max(100),
+  leds: z.int().min(1).max(64),
+})
+export type PanelHalo = z.infer<typeof PanelHaloSchema>
 
 export const PanelInfoSchema = z.object({
   product: z.literal("FillaPanel"),
@@ -56,8 +80,10 @@ export const PanelInfoSchema = z.object({
   }),
   /** The panel's own gate for restarting and network changes: never while the machine works. */
   idle: z.object({ ok: z.boolean(), reason: Text(200).nullable() }),
-  /** Whether an admin token is set; without one the panel refuses every change. */
+  /** Whether an admin token is set; without one the panel is open, as the Z1 is. */
   adminConfigured: z.boolean(),
+  /** What the panel's LED ring shows now, to draw it alike. */
+  halo: PanelHaloSchema.optional(),
   gamepad: z.object({
     supported: z.boolean(),
     /** Bluetooth pairing mode is open. */
@@ -83,6 +109,8 @@ export type PanelInfo = z.infer<typeof PanelInfoSchema>
 export const PanelErrorSchema = z.object({
   error: z.enum(["unauthorized", "busy", "invalid", "unsupported", "failed"]),
   reason: Text(200),
+  /** A stable finer code, such as machine_running; not shown. */
+  detail: Text(40).nullable().optional(),
 })
 
 export const PanelWifiSchema = z.strictObject({
@@ -115,6 +143,29 @@ export const PanelActionResultSchema = z.strictObject({
 export type PanelActionResult = z.infer<typeof PanelActionResultSchema>
 
 const PanelTarget = { host: LocalIPv4Schema }
+
+/** Text of the panel's log after an offset, and the offsets it holds. */
+export const PanelLogSchema = z.strictObject({
+  text: z.string().max(FILLAPANEL_MAX_LOG_BYTES),
+  /** The oldest offset the panel still holds: older text was overwritten. */
+  first: z.int().min(0),
+  /** The offset to read from next. */
+  next: z.int().min(0),
+})
+export type PanelLog = z.infer<typeof PanelLogSchema>
+
+/** What the panel's display shows now: a BMP image. */
+export const PanelScreenSchema = z.strictObject({
+  bmp: z.custom<Uint8Array>(
+    (value) =>
+      value instanceof Uint8Array &&
+      value.byteLength <= FILLAPANEL_MAX_SCREEN_BYTES,
+    "Expected the screen image's bytes."
+  ),
+  /** Increases when the screen changes; null when the panel does not say. */
+  seq: z.int().min(0).nullable(),
+})
+export type PanelScreen = z.infer<typeof PanelScreenSchema>
 
 /** A panel as Spinnvill sees it: its information, or why it cannot be read. */
 export const PanelStatusSchema = z.strictObject({
@@ -152,6 +203,18 @@ export const fillaPanelMethods = {
     params: z.strictObject(PanelTarget),
     result: PanelActionResultSchema,
     timeoutMs: 10_000,
+  },
+  /** The panel's log after an offset; it never needs the admin token. */
+  "fillaPanel.log": {
+    params: z.strictObject({ ...PanelTarget, since: z.int().min(0) }),
+    result: PanelLogSchema,
+    timeoutMs: 10_000,
+  },
+  /** What the panel's display shows; it never needs the admin token. */
+  "fillaPanel.screen": {
+    params: z.strictObject(PanelTarget),
+    result: PanelScreenSchema,
+    timeoutMs: 15_000,
   },
   /** Asks for a firmware image file, then sends it to the panel. */
   "fillaPanel.updateFirmware": {

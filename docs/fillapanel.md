@@ -4,7 +4,7 @@ A FillaPanel is a panel mounted on the machine that bridges it onto wired Ethern
 
 ## Finding it
 
-A panel announces itself on UDP 3333 as the Z1 does, named after the Z1 it is attached to with `_panel` appended (`Makera_Z1P_014433_panel,192.168.162.52,2222,0`). The Makera firmware adapter reads that as a route to the machine `Makera_Z1P_014433` through a FillaPanel (`NetworkDevice.bridge`), so the panel and the Z1's own announcement are one machine with two routes. **Connect device** lists the machine once, with a button per route: **via FillaPanel** and **Wi-Fi** (the Z1's own address). Either way the machine keeps its name, so its profile, anchors and height maps are the same.
+A panel announces itself on UDP 3333 as the Z1 does, exactly `Name,IP,2222,busy,State`, where Name is the name of the Z1 it is attached to with `_panel` appended (`Makera_Z1P_014433_panel,192.168.162.52,2222,0,Idle`); until it knows the Z1's name its own hostname stands in (`fillapanel-a1b2c3_panel`). The Makera firmware adapter reads that as a route to the machine `Makera_Z1P_014433` through a FillaPanel (`NetworkDevice.bridge`), so the panel and the Z1's own announcement are one machine with two routes. **Connect device** lists the machine once, with a button per route: **via FillaPanel** and **Wi-Fi** (the Z1's own address). Either way the machine keeps its name, so its profile, anchors and height maps are the same.
 
 The connection remembers the route (`ConnectedDevice.bridge`): the Device tab, the Prepare sidebar and Connect device show "via FillaPanel · 192.168.162.52:2222" while the connection goes through the panel. Reconnecting after a lost connection or a Reset keeps the route. Connect to one route at a time: the Z1 may not arbitrate two clients.
 
@@ -12,34 +12,47 @@ The connection remembers the route (`ConnectedDevice.bridge`): the Device tab, t
 
 The Device tab shows a **FillaPanel** card while the connected machine has a panel: the one the connection goes through, or one announcing itself for the same machine while the connection goes to the machine's own address. It reads the panel every 3 seconds and shows:
 
-- its ID, firmware version, uptime and the route the connection takes;
+- its ID, firmware version, uptime and the route the connection takes, and beside its version a small drawing of its LED ring, animated as the ring is;
 - the machine attached to it, its model, its link (USB or the network) and its own Wi-Fi address; a warning when the panel is attached to a machine other than the one it is paired with, or other than the one Spinnvill is connected to, or to none;
 - its Ethernet and Wi-Fi addresses and Wi-Fi signal;
 - its gamepad: paired pad, connected or not, battery, and whether it drives this Spinnvill, sends elsewhere, or is not linked;
 - a firmware update or restart in progress.
 
-Changes need the panel's admin token, entered once on the card; Spinnvill checks it against the panel, then keeps it encrypted per panel ID (`fillapanel-tokens` in the app's data folder) and never logs or shows it. Every change is a button the user presses:
+A panel's admin token is optional, as the Z1 asks nothing of anyone on its network. A panel without one (`adminConfigured: false`) takes every change without a token, and the card sends none. A panel with one takes changes only with it: the card asks for it once, checks it against the panel, then keeps it encrypted per panel ID (`fillapanel-tokens` in the app's data folder) and never logs or shows it. **Screen** and **Log** never need it. Every change is a button the user presses:
 
 - **Wi-Fi…** sets the panel's own Wi-Fi network (never the machine's);
 - **Restart panel**, after a confirmation; a connection through the panel ends, the machine is not touched;
-- **Update firmware…** sends a chosen `.bin` image (an ESP32 application image, at most 8 MB);
+- **Update firmware…** sends a chosen `.bin` image (an ESP32 application image, at most 4 MB, the panel's update slot); the panel refuses it while the machine is not idle;
 - **Pair gamepad** opens the panel's Bluetooth pairing; **Forget gamepad** forgets its pad;
 - **Link to this Spinnvill** pairs the panel's remote gamepad with this Spinnvill ([remote gamepad](remote-gamepad.md#settings-and-pairing)); it needs Settings › Remote gamepad on and listening on the local network;
-- **Forget token**.
+- **Forget token**, for a panel with one.
+
+Two views need nothing and change nothing:
+
+- **Screen** shows what the panel's display shows, scaled to fit, inside a drawing of its LED ring animated as the panel animates it (still where the system asks for reduced motion; LED 0 is drawn at the top, going clockwise, as its place on the real ring is not yet confirmed). It reads the screen again about every 2 seconds while open, one read at a time, and the ring's pattern with it; **Refresh** reads it now and **Save PNG…** saves it.
+- **Log** shows the panel's recent log, read about once a second while open. It follows the end until scrolled up, marks text the panel overwrote before it was read ("[… N bytes overwritten …]") and a panel restart, keeps the last 512 KB, and offers **Copy** and **Save…**.
 
 The panel decides. Wi-Fi and restart wait for its idle gate, and the card shows the panel's reason while it is not idle; any refusal the panel answers is shown as it says it. The main process makes these requests (`electron/main/fillapanel`): plain HTTP on port 80 to a private, link-local or loopback IPv4 address, no redirects, a time limit, a bounded answer read with Zod; a device that does not answer as a FillaPanel of API version 1 gets no request but `/info`.
 
-## Panel API, version 1 (proposed)
+## Panel API, version 1
 
-What Spinnvill relies on; the panel firmware is to implement it. Paths are under `http://<panel>/api/v1`. Requests that change anything carry `Authorization: Bearer <admin token>` (16–64 printable ASCII characters, set on the panel); without a token configured the panel refuses them all. Answers are JSON. Spinnvill ignores fields it does not know, so a later panel can add some.
+What Spinnvill relies on, as the panel firmware builds it (its own reference, with the panel's extensions, is FILLA-PANEL.md §12 in the Filla IQ repository; change both together). Plain HTTP on port 80, paths under `http://<panel>/api/v1`, JSON answers unless said otherwise. The admin token (16–64 printable ASCII characters without spaces, set on the panel) is optional: with none set every call is accepted without `Authorization`, and `/info` says `adminConfigured: false`; with one set, calls that change anything need `Authorization: Bearer <admin token>`, and a wrong one is refused after 500 ms. Spinnvill ignores fields it does not know, so a later panel can add some.
 
 A refusal is any non-2xx status with:
 
 ```json
-{ "error": "busy", "reason": "The machine is running a job." }
+{ "error": "busy", "reason": "The machine is running a job.", "detail": "machine_running" }
 ```
 
-`error` is one of `unauthorized` (401), `busy` (409, the idle gate or an update in progress), `invalid` (400), `unsupported` (404/501), `failed` (500). `reason` is shown to the user as written (at most 200 characters). A success may carry `{ "message": "…" }` (at most 300 characters), also shown.
+`error` is one of `unauthorized` (401), `busy` (409: the idle gate, an update or restart in progress, or no machine), `invalid` (400/411), `unsupported` (404/405/501), `failed` (500). `detail` is a stable finer code (`machine_running`, `bad_size`, `gamepad_unsupported`…), which Spinnvill reads but does not show. `reason` is shown to the user as written (at most 200 characters). A success may carry `{ "message": "…" }` (at most 300 characters), also shown.
+
+### `GET /log` — never a token
+
+The panel's recent log (64 KB by default) as plain text, the lines its serial console prints. `?since=N` returns only text after byte offset N. Headers: `X-Log-Next`, the N for the next call, and `X-Log-First`, the oldest offset still held; `since` below `X-Log-First` means text was overwritten. Spinnvill reads at most 512 KB per answer.
+
+### `GET /screen` — never a token
+
+What the display shows now: a 24-bit BMP (`image/bmp`, 800 × 480 landscape as a person facing the panel sees it, about 1.15 MB), with `X-Screen-Seq` counting captures. Rendering it takes the panel's display lock for tens of milliseconds, so Spinnvill reads it no faster than every 2 seconds, one read at a time, and refuses an answer that is not a BMP or is over 2 MB.
 
 ### `GET /info` — no token
 
@@ -67,6 +80,7 @@ A refusal is any non-2xx status with:
   "system": { "state": "normal", "progress": -1, "message": "" },
   "idle": { "ok": true, "reason": null },
   "adminConfigured": true,
+  "halo": { "pattern": "breathe", "color": "#33aaff", "color2": "#ff8800", "brightness": 50, "leds": 24 },
   "gamepad": {
     "supported": true,
     "pairing": false,
@@ -95,7 +109,9 @@ A refusal is any non-2xx status with:
 | `gamepad.paired` | the pad paired over Bluetooth, or `null`; `name` up to 64, `address` up to 32 characters |
 | `gamepad.spinnvill` | where the panel sends its pad ([remote gamepad](remote-gamepad.md)), whether a session is open and whether the last ack said armed; `null` when not set |
 
-The pairing key is never in `/info`.
+`halo` is what the LED ring shows now, so a client can draw it alike, as the panel renders it on a 25 ms tick: `off` dark; `solid` every LED `color`; `breathe` the ring in `color` at level 0.15 + 0.85 · ½(1 − cos(2πt / 2.5 s)); `chase` a comet in `color` whose head moves one LED per 50 ms (1.2 s a lap) with a 6-LED tail weighted (6 − d) / 6; `blink` `color` 250 ms on, 250 ms off; `split` LEDs 0–11 `color` (the bit to load), 12–23 `color2` (the bit coming out). `brightness` scales it (0–100). Where LED 0 sits on the ring is not confirmed yet.
+
+The pairing key is never in `/info`; nor is any secret. The panel adds fields of its own (`panel`, `bridge`, `fillaiq`, `machine.firmware`…), which Spinnvill ignores.
 
 ### `GET /auth` — token
 
@@ -115,9 +131,12 @@ The pairing key is never in `/info`.
 
 ### `POST /ota` — token
 
-Body: the firmware image (`Content-Type: application/octet-stream`, at most 8 MB). 200 once it is stored and verified; the panel restarts into it when idle (`system.state` `update-pending`). 409 while another update runs.
+Body: the firmware image (`Content-Type: application/octet-stream`, `Content-Length` required, at most 4 MB: larger is 400 `bad_size`). 200 `{message, restart, waitingFor}` once it is stored and verified; the panel restarts into it when idle (`system.state` `update-pending`). 409 while another update runs, and while the machine is not idle: writing flash stalls the panel's relay, which a file streaming through it must not see.
 
 ### `POST /gamepad/pair` — token
+
+Until the panel's Bluetooth work lands, `gamepad.supported` is `false` and this and `DELETE /gamepad` answer 501 `unsupported`; the card then offers neither.
+
 
 Opens Bluetooth pairing for a gamepad (about 60 s); `gamepad.pairing` is `true` meanwhile. A newly paired pad replaces the old one.
 
@@ -132,3 +151,7 @@ Forgets the paired pad and disconnects it.
 ```
 
 Where to send the pad, and the pairing key (32 hex characters) to seal the [remote gamepad protocol](remote-gamepad.md#wire-protocol-version-1) with. The panel keeps the key secret (never in `/info` or logs) and starts a session at once. `DELETE /gamepad/spinnvill` stops sending and forgets it.
+
+### Panel extensions
+
+The panel also serves `GET /wifi` (the `network.wifi` object), `POST /machine/pair` (`{"action": "accept" | "forget"}`, or `{"name", "wifiIp"}` to set the attached machine by hand) and `POST /hostname` (`{"hostname": "shop-z1"}`, or `null` to derive it again). Spinnvill does not use them yet.
