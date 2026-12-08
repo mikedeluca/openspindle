@@ -50,7 +50,7 @@ export const StockSourceSchema = z.enum([
   "source",
   "assigned",
   "unspecified",
-  // The former example plate's stock: saved projects and exported plates may still carry it.
+  // The default stock a new project's empty plate starts on, until stock is set up there.
   "example",
 ])
 export type StockSource = z.infer<typeof StockSourceSchema>

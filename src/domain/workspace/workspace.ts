@@ -710,7 +710,7 @@ function commandResult(
           command.useDefaults &&
           plate.example &&
           !plate.operations.length &&
-          !setup.stock &&
+          (!setup.stock || setup.stockSource === "example") &&
           (!sameDevice || !setup.bedSetupId)
         const bedSetupId =
           sameDevice && !defaults
