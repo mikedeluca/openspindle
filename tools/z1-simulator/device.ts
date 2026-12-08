@@ -1591,9 +1591,11 @@ export class SimulatedZ1 {
           this.offset[index] = this.mpos[index] - value
       }
     if (/^G0*32\b/.test(code)) this.afterDrain(() => this.recordProbe(code))
-    // Axis words move in the modal motion, but not a code's own (G4, G10, G28, G32, G92).
+    // Axis words move in the modal motion, but not a code's own (G4, G10, G28, G32, G92), nor in
+    // a line led by an M code without a G, such as M670 Z… (GcodeDispatch).
     const moves =
       !machineMove &&
+      !(/^M/i.test(code) && !/G/i.test(code)) &&
       this.motionMode !== null &&
       /[XYZ][+-]?[\d.]/.test(code) &&
       !/\bG0*(?:4|10|28|32|92)(?!\d)/.test(code)

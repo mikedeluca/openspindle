@@ -4,6 +4,7 @@ import type { Area } from "@/domain/diagnostics"
 import type { Point3 } from "@/domain/nc/gcode"
 import type { Plate } from "@/domain/plate/plate"
 import type { Stock } from "@/domain/stock/stock"
+import { probeProfile } from "@/domain/tools/tool"
 import { EPSILON, formatMillimetres } from "../../../geometry/millimetres"
 import { boxRect, contains, rectAt } from "../../../geometry/rect"
 import type { OperationRuleSubject, StageRule } from "../../../rules/stages"
@@ -195,8 +196,43 @@ const gridOutsideStock: StageRule<"operation"> = {
   fixes: fitGrid,
 }
 
-/** The advice for a grid operation: its anchors, and its grid against the stock. */
+/**
+ * Whether a grid operation probes with a conductive probe: the library tool its probe number's
+ * table entry holds, as compiling binds it, touches by conducting.
+ */
+function probesConductively({
+  operation,
+  plate,
+  tools,
+}: OperationRuleSubject): boolean {
+  const { source } = operation
+  if (source.kind !== "probing" || source.task !== "grid") return false
+  const binding = operation.tools.find((item) => item.local === source.probe)
+  const entry =
+    binding && plate.tools.find((tool) => tool.number === binding.plate)
+  const tool = entry && tools.find((item) => item.id === entry.toolId)
+  return !!tool && probeProfile(tool)?.contact === "conductive"
+}
+
+const conductiveGrid: StageRule<"operation"> = {
+  id: "grid/conductive-clip",
+  stage: "operation",
+  label: "Conductive probe's ground clip on the stock",
+  description:
+    "A conductive probe senses a grid point only while its ground clip holds the stock being probed. With the clip off, no point touches, and each one searches as deep as the grid lets it.",
+  severity: "warning",
+  configurable: false,
+  test: (subject) => !probesConductively(subject),
+  explain: ({ first }) => ({
+    problem:
+      "This height map probes with a conductive probe. Fix its ground clip firmly to the stock being probed, on bare conductive material, and route the lead clear of the grid before Run. A point that finds no surface ends the grid rather than measuring it.",
+    about: operationSubject(first.operation.id),
+  }),
+}
+
+/** The advice for a grid operation: its probe, its anchors, and its grid against the stock. */
 export const GRID_RULES: readonly StageRule<"operation">[] = [
+  conductiveGrid,
   autoLevelFactoryAnchors,
   autoLevelStockUnspecified,
   gridExceedsStock,

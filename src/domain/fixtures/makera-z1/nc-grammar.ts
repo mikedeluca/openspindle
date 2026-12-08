@@ -10,10 +10,14 @@ import { PROBE_3D_TOOL, PROBE_TOOL } from "../../tools/tool-table"
 import { ORIGIN_ROUTINE } from "./3d-probe/blocks"
 import { LASER_MODE_OFF, LASER_MODE_ON, LASER_TOOL } from "./laser"
 import {
+  CONFIGURED_MAX_Z,
   FIRMWARE_ROUTINE,
   GRID,
+  PROBE_SETTINGS,
   PROBE_SETUP_CODES,
+  isLocateGrid,
   probeFields,
+  setsProbeSearch,
 } from "./wired-probe/blocks"
 import { CLEARANCE_Z } from "./wired-probe/travel"
 
@@ -178,6 +182,8 @@ export function readZ1Block(
       : workZ(words, gCodes, state)
   if (mCodes.some((word) => word.value === FIRMWARE_ROUTINE))
     return firmwareProbe(words, gCodes, mCodes, state)
+  if (mCodes.some((word) => word.value === PROBE_SETTINGS))
+    return probeSearch(words, state)
   if (mCodes.some((word) => Math.trunc(word.value) === ORIGIN_ROUTINE))
     return originRoutine(words, gCodes, mCodes, state)
   if (mCodes.some((word) => PROBE_SETUP_CODES.includes(word.value)))
@@ -282,7 +288,33 @@ function park(words: readonly NcWord[]): Reading {
   return ok({ park: true })
 }
 
-/** A rectangular G32 grid, relative to where the probe is (R1). */
+/**
+ * M670 with Z alone, in a height-map operation: how far the grid's probing searches down (twice
+ * Z), from more than nothing up to the configured `zprobe.max_z`. Its other settings (feeds,
+ * probe height, the probe guard) stay as the machine is configured.
+ */
+function probeSearch(
+  words: readonly NcWord[],
+  { policy }: NcUnitState
+): Reading {
+  const z = words.find((word) => word.letter === "Z")?.value
+  if (
+    policy.probing !== "grid" ||
+    !setsProbeSearch(words) ||
+    z === undefined ||
+    z <= 0 ||
+    z > CONFIGURED_MAX_Z
+  )
+    return fail(
+      `M${PROBE_SETTINGS} is supported only in a height-map operation, alone with a Z from more than 0 to ${CONFIGURED_MAX_Z} mm.`
+    )
+  return ok({})
+}
+
+/**
+ * A rectangular G32 grid, relative to where the probe is (R1). The grid that finds the stock
+ * before it (`isLocateGrid`) probes no height map of its own, so it counts as none.
+ */
 function probeGrid(
   words: readonly NcWord[],
   gCodes: readonly NcWord[],
@@ -298,6 +330,7 @@ function probeGrid(
     return fail(
       "Rectangular probing requires a height-map operation, active T0 or T9999, a stopped spindle and G21 G90."
     )
+  if (gCodes.length === 1 && grids === 0 && isLocateGrid(words)) return ok({})
   if (gCodes.length !== 1 || grids >= 1)
     return fail(
       "A height-map operation must contain one explicit rectangular G32 grid."

@@ -566,6 +566,14 @@ export function parseGCode(
         if (g >= 81 && g <= 89) motion = null
       }
     }
+    // Smoothieware moves for a G word, or for a block that starts with coordinates or F in the
+    // last motion (GcodeDispatch); one that starts with an M code and has no G moves nothing,
+    // whatever coordinates the M code reads.
+    if (
+      !gCodes.length &&
+      block.words.find(({ letter }) => letter !== "N")?.letter === "M"
+    )
+      omitMotion = true
     // Where G0 has its own rate, a block starting with F is G1's, as Smoothieware reads it.
     if (
       seek !== null &&

@@ -21,6 +21,7 @@ import type {
 } from "../../probing/tasks/origin/params"
 import { ORIGIN_ROUTINE, distanceSigns, routineOf } from "./3d-probe/blocks"
 import { LASER_MODE_OFF, LASER_MODE_ON, LASER_TOOL } from "./laser"
+import { PROBE_SETTINGS } from "./wired-probe/blocks"
 import { gridSamples } from "./wired-probe/grid"
 import { CLEARANCE_Z } from "./wired-probe/travel"
 import {
@@ -84,6 +85,7 @@ const M_CODES = new Set([
   494.1,
   494.2,
   495,
+  PROBE_SETTINGS,
   LASER_MODE_ON,
   LASER_MODE_OFF,
 ])
@@ -287,7 +289,7 @@ class Z1Preview implements GCodeFirmware {
       this.park(moves, block.tool)
       return { moves: moves.list }
     }
-    // M370, M494: compensation and the probe's laser.
+    // M370, M494, M670: compensation, the probe's laser and its settings.
     return { moves: [] }
   }
 
