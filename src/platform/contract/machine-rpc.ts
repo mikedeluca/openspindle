@@ -96,6 +96,15 @@ export const machineMethods = {
     result: MachineSnapshotSchema,
     timeoutMs: 120_000,
   },
+  /** Whether a machine is connected through its bridge (a FillaPanel) when one is available. */
+  "machine.setRoutePreference": {
+    params: z.strictObject({
+      name: z.string().min(1).max(128),
+      preferBridge: z.boolean(),
+    }),
+    result: MachineSnapshotSchema,
+    timeoutMs: 10_000,
+  },
   "machine.simulateBed": {
     params: SimulatedBedSchema,
     result: MachineSnapshotSchema,

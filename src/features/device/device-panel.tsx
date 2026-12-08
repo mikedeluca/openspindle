@@ -140,6 +140,11 @@ export function DevicePanel({
             {device && (
               <FieldDescription>{routeLabel(device)}</FieldDescription>
             )}
+            {device && snapshot.connection.routeNote && (
+              <FieldDescription role="status" className="text-warning">
+                {snapshot.connection.routeNote}
+              </FieldDescription>
+            )}
           </div>
           <Badge variant={state === "Alarm" ? "destructive" : "secondary"}>
             {state}

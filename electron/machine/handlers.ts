@@ -27,6 +27,8 @@ export function createMachineHandlers(
       "machine.execute": (command, { signal }) =>
         machine(() => gateway.execute(command, signal)),
       "machine.simulateBed": (bed) => machine(() => gateway.simulateBed(bed)),
+      "machine.setRoutePreference": (input) =>
+        machine(() => gateway.setRoutePreference(input)),
       "machine.sendConsoleLine": ({ line }) =>
         machine(() => gateway.sendConsoleLine(line)),
       "machine.stop": () => machine(() => gateway.stop()),

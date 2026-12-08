@@ -45,6 +45,7 @@ import type {
   Activity,
   AnchorConfiguration,
   ConnectTarget,
+  ConnectedDevice,
   ConsoleEntry,
   HeightMap,
   SwitchReport,
@@ -269,6 +270,25 @@ type Inherited = {
  * admission chain that produces snapshot availability; operations run one at a time,
  * reads during a program are deferred, and Stop preempts everything.
  */
+type TcpRoute = Extract<ConnectTarget, { host: string }>
+type RouteChoice = {
+  readonly target: TcpRoute
+  /** The machine's own address, should the bridge not connect. */
+  readonly fallback: TcpRoute | null
+  /** Shown when the connection ends up on the machine's own address. */
+  readonly note: string | null
+}
+const asRoute = (device: NetworkDevice): TcpRoute => ({
+  host: device.host,
+  port: device.port,
+  name: device.name,
+  ...(device.bridge ? { bridge: device.bridge } : {}),
+})
+const RoutePreferenceSchema = z.strictObject({
+  name: z.string().min(1).max(128),
+  preferBridge: z.boolean(),
+})
+
 export class MachineController {
   readonly discovery: DiscoveryService
   private readonly camera: CameraFeed
@@ -295,6 +315,10 @@ export class MachineController {
     readHeightMap: { deferred: null, running: false, callers: new Set() },
   }
   private job: JobState | null = null
+  /** The route was chosen in Connect device: reconnections keep it. */
+  private manualRoute = false
+  /** Why the connection took another route than preferred. */
+  private routeNote: string | null = null
   private readonly probeSignal = new ProbeSignalCheck()
   private probeRead: { before: Telemetry; changed: boolean } | null = null
   private tracker: PartedCompletion | null = null
@@ -406,10 +430,34 @@ export class MachineController {
    * name is looked up (up to 3 s) cancels the connect.
    */
   async connect(input: unknown): Promise<MachineSnapshot> {
-    const { confirmed = false, ...target } = parse(ConnectRequestSchema, input)
+    const {
+      confirmed = false,
+      automatic = false,
+      ...target
+    } = parse(ConnectRequestSchema, input)
     if (!this.connectedTo(target)) this.confirmLeavingJob(confirmed, "connect")
     this.endRestart()
     this.endReconnect()
+    // A route chosen in Connect device is kept for the session, reconnections included.
+    this.manualRoute = !automatic
+    this.routeNote = null
+    if (
+      automatic &&
+      target.transport !== "serial" &&
+      target.name !== undefined
+    ) {
+      const disconnects = this.disconnects
+      const choice = await this.chooseRoute(
+        target,
+        this.session?.store.telemetry?.state ?? null
+      )
+      if (disconnects !== this.disconnects)
+        throw new MachineError(
+          "cancelled",
+          "Disconnected before the device was connected."
+        )
+      return this.openRoute(choice, confirmed, null)
+    }
     if (target.transport === "serial" || target.name !== undefined)
       return this.open(target, confirmed)
     const disconnects = this.disconnects
@@ -425,6 +473,111 @@ export class MachineController {
       found.bridge ? { ...named, bridge: found.bridge } : named,
       confirmed
     )
+  }
+
+  /**
+   * The route to connect a named machine by (docs/fillapanel.md#choosing-the-route): through its
+   * bridge when the user prefers it, one is heard, and it says it relays to this machine; else
+   * the machine's own address. The route changes only while nothing works: no job of this app
+   * active, the machine last reported Idle (or was not connected), no route announces another
+   * state and the bridge says its machine is idle. Otherwise the connection keeps `target`.
+   */
+  private async chooseRoute(
+    target: TcpRoute,
+    lastState: string | null
+  ): Promise<RouteChoice> {
+    const keep: RouteChoice = { target, fallback: null, note: null }
+    const bridges = this.ports.bridges
+    const name = target.name
+    if (
+      !bridges ||
+      name === undefined ||
+      isJobActive(this.job) ||
+      (lastState !== null && lastState !== "Idle")
+    )
+      return keep
+    try {
+      await this.discovery.discover()
+    } catch {
+      return keep
+    }
+    const routes = this.discovery.routesOf(name)
+    if (
+      routes.some(
+        (route) => route.state !== undefined && route.state !== "Idle"
+      )
+    )
+      return keep
+    const own = routes.find((route) => !route.bridge)
+    const bridge = routes.find((route) => route.bridge)
+    let ownTarget: TcpRoute | null = target.bridge ? null : target
+    if (own) ownTarget = asRoute(own)
+    const via = own?.network ?? "the machine's own address"
+    const notAnswering = `Panel not answering — connected over ${via}`
+    if (!bridges.preferBridge(name))
+      return { ...keep, target: ownTarget ?? target }
+    if (!bridge)
+      return ownTarget && target.bridge
+        ? { target: ownTarget, fallback: null, note: notAnswering }
+        : keep
+    const status = await bridges.bridgeStatus(bridge.host).catch(() => null)
+    if (!status)
+      return ownTarget
+        ? { target: ownTarget, fallback: null, note: notAnswering }
+        : keep
+    if (!status.idle) return keep
+    if (status.machine !== name)
+      return ownTarget
+        ? {
+            target: ownTarget,
+            fallback: null,
+            note: `Panel is not attached to ${name} — connected over ${via}`,
+          }
+        : keep
+    return { target: asRoute(bridge), fallback: ownTarget, note: notAnswering }
+  }
+
+  /** Opens the chosen route; a bridge that does not connect falls back to the machine's own. */
+  private async openRoute(
+    choice: RouteChoice,
+    confirmed: boolean,
+    inherited: Inherited | null
+  ): Promise<MachineSnapshot> {
+    const { target, fallback, note } = choice
+    if (!fallback) {
+      const opened = await this.open(target, confirmed, inherited)
+      this.routeNote = target.bridge ? null : note
+      this.publish()
+      return opened
+    }
+    const disconnects = this.disconnects
+    try {
+      const opened = await this.open(target, confirmed, inherited)
+      this.routeNote = null
+      this.publish()
+      return opened
+    } catch (error) {
+      // Disconnected meanwhile, or another connection began: nothing falls back.
+      if (disconnects !== this.disconnects || this.session) throw error
+      this.trace.record(
+        "note",
+        `${target.bridge?.product ?? "Bridge"} did not connect; connecting over the machine's own address`
+      )
+      const opened = await this.open(fallback, confirmed, inherited)
+      this.routeNote = note
+      this.publish()
+      return opened
+    }
+  }
+
+  /** The user's choice, per machine, of connecting through its bridge when one is available. */
+  async setRoutePreference(input: unknown): Promise<MachineSnapshot> {
+    const { name, preferBridge } = parse(RoutePreferenceSchema, input)
+    if (!this.ports.bridges)
+      throw new MachineError("refused", "Routes cannot be chosen here.")
+    await this.ports.bridges.setPreferBridge(name, preferBridge)
+    this.publish()
+    return this.snapshot()
   }
 
   private open(
@@ -503,6 +656,8 @@ export class MachineController {
       )
     this.confirmLeavingJob(confirmed, "disconnect")
     this.disconnects++
+    this.manualRoute = false
+    this.routeNote = null
     this.endRestart()
     this.endReconnect()
     this.session?.close(null)
@@ -512,6 +667,12 @@ export class MachineController {
   }
 
   /** Whether the connection is with the device at this address. */
+  private preferBridgeOf(device: ConnectedDevice | null): boolean | null {
+    if (!this.ports.bridges || !device || device.transport === "serial")
+      return null
+    return this.ports.bridges.preferBridge(device.name)
+  }
+
   private connectedTo(target: ConnectTarget): boolean {
     const device = this.session?.ready ? this.session.device : null
     return device !== null && sameEndpoint(device, target)
@@ -627,7 +788,12 @@ export class MachineController {
       await this.delay(wait * (0.8 + 0.4 * Math.random()))
       if (ended()) return
       try {
-        await this.open(target, false, inherited)
+        // A route chosen by the user is kept; the app's own may change while idle.
+        const choice = this.manualRoute
+          ? { target, fallback: null, note: null }
+          : await this.chooseRoute(target, lost.store.telemetry?.state ?? null)
+        if (ended()) return
+        await this.openRoute(choice, false, inherited)
         connected = true
       } catch {
         if (ended()) return
@@ -2345,6 +2511,8 @@ export class MachineController {
         restarting: this.restart !== null,
         reconnecting: this.reconnect !== null,
         restartNeeded: ready !== null && this.restartNeeded.has(ready),
+        routeNote: ready ? this.routeNote : null,
+        preferBridge: this.preferBridgeOf(ready?.device ?? null),
       },
       features: ready?.identity
         ? {

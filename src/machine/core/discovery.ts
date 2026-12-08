@@ -71,6 +71,11 @@ export class DiscoveryService {
     return this.current
   }
 
+  /** Every route heard to a machine of this name: its own address and its bridges'. */
+  routesOf(name: string): NetworkDevice[] {
+    return [...this.heard.values()].filter((device) => device.name === name)
+  }
+
   /** The device that announced itself at a host and port, if one was heard. */
   announced(target: DeviceAddress): NetworkDevice | undefined {
     return this.heard.get(address(target))

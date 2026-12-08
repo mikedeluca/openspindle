@@ -92,6 +92,11 @@ export interface MachineHost {
     command: MachineCommand,
     signal?: AbortSignal
   ) => Promise<MachineSnapshot>
+  /** Whether a machine is connected through its bridge (a FillaPanel) when one is available. */
+  setRoutePreference: (
+    name: string,
+    preferBridge: boolean
+  ) => Promise<MachineSnapshot>
   /** Tells the simulator what the plate positions on its bed; only a simulator takes it. */
   simulateBed: (bed: SimulatedBed) => Promise<MachineSnapshot>
   /** Sends a line typed in the console; the console shows what the machine replies. */

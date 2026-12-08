@@ -337,7 +337,8 @@ export class FillaPanelService {
     const bytes = new Uint8Array(await readFile(file)).slice()
     if (bytes[0] !== ESP_IMAGE_MAGIC)
       return refused("The file is not an ESP32 firmware image.")
-    return this.change(host, "firmware update", false, (token) =>
+    // As the panel's /ota refuses (409) while its machine works, and as Wi-Fi and restart do.
+    return this.change(host, "firmware update", true, (token) =>
       request(host, "/ota", {
         method: "POST",
         token,

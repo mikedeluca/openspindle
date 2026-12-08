@@ -253,7 +253,13 @@ function parseAnnouncement(
   const portNumber = Number(port)
   if (portNumber < 1 || portNumber > 65535) return null
   // The sender is authoritative: an announcement cannot redirect a connection elsewhere.
-  const device = { host: sender, port: portNumber, busy: busy === "1" }
+  const device = {
+    host: sender,
+    port: portNumber,
+    busy: busy === "1",
+    // A FillaPanel ends its announcement with the machine's state word; a version is none.
+    ...(version && Z1_STATES.includes(version) ? { state: version } : {}),
+  }
   const bridge = ANNOUNCED_BRIDGES.find(
     ({ suffix }) => name.endsWith(suffix) && name.length > suffix.length
   )
@@ -267,6 +273,19 @@ function parseAnnouncement(
   if (sender.startsWith("127.")) return { ...device, name }
   return { ...device, name, network: "Wi-Fi" }
 }
+
+/** The state words a Z1's status uses, which a FillaPanel's announcement ends with. */
+const Z1_STATES = [
+  "Idle",
+  "Run",
+  "Hold",
+  "Pause",
+  "Tool",
+  "Wait",
+  "Home",
+  "Alarm",
+  "Sleep",
+]
 
 /**
  * Devices that relay to a Z1 and announce themselves as it does, named after it: a FillaPanel

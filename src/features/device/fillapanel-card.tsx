@@ -34,7 +34,12 @@ import {
   useFillaPanelStatus,
 } from "@/platform/fillapanel"
 import type { PanelRequest } from "@/platform/fillapanel"
-import { useMachineHost } from "@/platform/machine"
+import {
+  useMachineHost,
+  useMachineSnapshot,
+  useSetRoutePreference,
+} from "@/platform/machine"
+import { Switch } from "@/components/ui/switch"
 import { useRemoteGamepadStatus } from "@/platform/remote-gamepad"
 import { ControlCard } from "./device-control-card"
 import { FillaPanelHalo } from "./fillapanel-halo"
@@ -228,7 +233,7 @@ function PanelActions({
           label="Update firmware"
           variant="outline"
           size="sm"
-          reason={updating}
+          reason={busy ?? updating}
           disabled={pending}
           onClick={() => send({ kind: "updateFirmware" })}
         >
@@ -312,6 +317,9 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
   const status = useFillaPanelStatus(host)
   const remote = useRemoteGamepadStatus().data
   const request = useFillaPanelRequest(host ?? "")
+  const { connection } = useMachineSnapshot()
+  const setRoute = useSetRoutePreference()
+  const preferId = useId()
   if (!host || !device) return null
   const current = status.data
   const info = current?.info ?? null
@@ -352,6 +360,12 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
             <span className="font-mono">{info.id}</span> · up{" "}
             {uptime(info.uptimeS)} · {route}
           </FieldDescription>
+          {connection.routeNote && (
+            <Alert variant="warning">
+              <TriangleAlert />
+              <AlertDescription>{connection.routeNote}</AlertDescription>
+            </Alert>
+          )}
           <FieldDescription>
             Attached: {info.machine.name || "unknown machine"}
             {info.machine.model && ` (${info.machine.model})`} over{" "}
@@ -373,6 +387,31 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
               {info.system.message || info.system.state}
               {info.system.progress >= 0 && ` · ${info.system.progress}%`}
             </FieldDescription>
+          )}
+          {connection.preferBridge !== null && (
+            <Field orientation="horizontal">
+              <Switch
+                id={preferId}
+                checked={connection.preferBridge}
+                disabled={setRoute.isPending}
+                onCheckedChange={(checked) =>
+                  setRoute.mutate({ name: device.name, preferBridge: checked })
+                }
+              />
+              <FieldLabel htmlFor={preferId}>
+                Connect through the FillaPanel when available
+              </FieldLabel>
+            </Field>
+          )}
+          {connection.preferBridge !== null && (
+            <FieldDescription>
+              Applies when Spinnvill connects on its own, at launch and after a
+              dropped connection, and only while the machine is idle; a route
+              chosen in Connect device is kept until you disconnect.
+            </FieldDescription>
+          )}
+          {setRoute.error && (
+            <FieldError role="alert">{setRoute.error.message}</FieldError>
           )}
           <div className="flex flex-wrap gap-2">
             <Button

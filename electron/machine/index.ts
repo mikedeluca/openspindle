@@ -9,6 +9,7 @@ import { machineContract } from "../../src/platform/contract/machine-rpc"
 import { portMainTransport } from "../main/rpc/port-main-transport.ts"
 import { createMachineHandlers } from "./handlers.ts"
 import { LastDevice } from "./last-device.ts"
+import { BridgeRoutesFile } from "./bridge-routes.ts"
 import { log } from "./log.ts"
 import { nodeMachinePorts } from "./node-ports.ts"
 import { ProgramWorker } from "./program-worker.ts"
@@ -77,7 +78,13 @@ function start({
   history.recover()
   const programs = new ProgramWorker()
   const controller = new MachineController(
-    { ...nodeMachinePorts, programs, log, journal: history },
+    {
+      ...nodeMachinePorts,
+      programs,
+      log,
+      journal: history,
+      bridges: new BridgeRoutesFile(userData),
+    },
     { error }
   )
   const gateways = {
@@ -103,7 +110,8 @@ async function connectLastDevice(app: MachineGateway, lastDevice: LastDevice) {
   const target = await lastDevice.read()
   if (!target) return
   // The app's own connection, restored for it: the app principal connects.
-  await app.connect(target).catch(() => undefined)
+  // Automatic: the route follows the route preference (through a FillaPanel when available).
+  await app.connect({ ...target, automatic: true }).catch(() => undefined)
 }
 
 function serve(port: MessagePortMain, gateway: MachineGateway) {

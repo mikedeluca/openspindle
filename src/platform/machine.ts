@@ -170,6 +170,15 @@ export const useWorkLightIdleOff = () =>
       { connectionId, signal }: { connectionId: string; signal: AbortSignal }
     ) => machine.execute({ type: "lightOffWhenIdle", connectionId }, signal)
   )
+/** Whether a machine is connected through its bridge (a FillaPanel) when one is available. */
+export const useSetRoutePreference = () =>
+  useMachineMutation(
+    "setRoutePreference",
+    (
+      machine,
+      { name, preferBridge }: { name: string; preferBridge: boolean }
+    ) => machine.setRoutePreference(name, preferBridge)
+  )
 export const useStopMachine = () =>
   useMachineMutation("stop", (machine, _: void) => machine.stop())
 export const useResetMachine = () =>

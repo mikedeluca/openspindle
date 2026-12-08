@@ -52,7 +52,14 @@ export const ConnectTargetSchema = z.union([
 ])
 export type ConnectTarget = z.infer<typeof ConnectTargetSchema>
 export type SerialTarget = z.infer<typeof SerialTargetSchema>
-const confirmation = { confirmed: z.boolean().optional() }
+const confirmation = {
+  confirmed: z.boolean().optional(),
+  /**
+   * Made by the app on its own (at launch), not chosen in Connect device: the route to the
+   * machine follows the route preference (docs/fillapanel.md#choosing-the-route).
+   */
+  automatic: z.boolean().optional(),
+}
 export const ConnectRequestSchema = z.union([
   TcpTargetSchema.extend(confirmation),
   SerialTargetSchema.extend(confirmation),
@@ -84,6 +91,8 @@ export const NetworkDeviceSchema = z.object({
   bridge: BridgeSchema.optional(),
   /** The network the machine's own address is on, where its firmware adapter knows it. */
   network: DisplayNameSchema.optional(),
+  /** The machine's state as the announcement says, where it says one (such as Idle). */
+  state: DisplayNameSchema.optional(),
 })
 export type NetworkDevice = z.infer<typeof NetworkDeviceSchema>
 
@@ -234,6 +243,13 @@ export const MachineSnapshotSchema = z.object({
      * restarts. A new connection, as after Reset, starts without them.
      */
     restartNeeded: z.boolean(),
+    /** Why the connection took another route than preferred, such as a panel not answering. */
+    routeNote: z.string().nullable(),
+    /**
+     * Whether the connected machine is connected through its bridge when one is available; null
+     * without a named network connection.
+     */
+    preferBridge: z.boolean().nullable(),
   }),
   features: MachineFeaturesSchema.nullable(),
   telemetry: TelemetrySchema.nullable(),
@@ -283,6 +299,8 @@ export function disconnectedSnapshot(
       restarting: false,
       reconnecting: false,
       restartNeeded: false,
+      routeNote: null,
+      preferBridge: null,
     },
     features: null,
     telemetry: null,
