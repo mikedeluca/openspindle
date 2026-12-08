@@ -178,6 +178,11 @@ export type CommandPlan = {
   readonly startsFromAlarm?: boolean
   /** The telemetry post-condition that proves the command took effect. */
   readonly verify: (after: Telemetry, before: Telemetry) => boolean
+  /**
+   * A command that moves in legs: the next one, sent only once this one is verified and the
+   * command is admitted again; nothing follows a leg that fails.
+   */
+  readonly then?: CommandPlan
 }
 
 /** A setting sent before play: acknowledged, then confirmed by a newer status. */
@@ -312,7 +317,10 @@ export interface JobProtocol {
 }
 
 export interface FirmwareAdapter {
-  /** Physical finite controller jogging; bounds use freshly read machine anchors. */
+  /**
+   * The machine's travel, for physical finite controller jogging and moves to coordinates;
+   * bounds use freshly read machine anchors.
+   */
   readonly controllerStepBounds?: (anchors: AnchorConfiguration) => {
     min: readonly [number, number, number]
     max: readonly [number, number, number]

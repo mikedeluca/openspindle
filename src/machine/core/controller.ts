@@ -81,6 +81,7 @@ import { MachineError, abortError, cancelled } from "./errors.ts"
 import type { PartedCompletion } from "./parted-completion.ts"
 import { syncClock } from "./operations/clock.ts"
 import { executeCommand } from "./operations/command.ts"
+import { executeMoveTo } from "./operations/move-to.ts"
 import { sendConsoleLine } from "./operations/console.ts"
 import type { OperationContext } from "./operations/context.ts"
 import {
@@ -939,11 +940,13 @@ export class MachineController {
       )
     if (command.type === "pause") this.tracker?.pauseRequested()
     await this.operate("command", COMMAND_LABELS[command.type], (context) =>
-      executeCommand(
-        context,
-        command,
-        command.type === "lightOffWhenIdle" ? signal : undefined
-      )
+      command.type === "moveTo"
+        ? executeMoveTo(context, command)
+        : executeCommand(
+            context,
+            command,
+            command.type === "lightOffWhenIdle" ? signal : undefined
+          )
     )
     return this.snapshot()
   }

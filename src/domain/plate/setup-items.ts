@@ -159,6 +159,8 @@ export type SetupPoint = {
   /** The item it belongs to; null for the device's stored anchors. */
   readonly item: SetupItemRef | null
   readonly label: string
+  /** Its own name, without its item's, which `label` leads with. */
+  readonly name: string
   readonly position: Point3
 }
 
@@ -269,6 +271,7 @@ export function setupPoints(
       key: `${item.key}/${point.id}`,
       item: item.ref,
       label: `${item.name} · ${point.name}`,
+      name: point.name,
       position: point.position,
     }))
   )
@@ -278,13 +281,16 @@ export function setupPoints(
     kitForSetup({ deviceId: subject.deviceId ?? null, fixtures }).tableTop
   )
   const factory = subject.anchors?.source === "factory"
-  for (const anchor of bedAnchors(subject.anchors ?? undefined))
+  for (const anchor of bedAnchors(subject.anchors ?? undefined)) {
+    const name = anchorDisplayName(anchor, factory)
     points.push({
       key: `anchor/${anchor.id}`,
       item: null,
-      label: anchorDisplayName(anchor, factory),
+      label: name,
+      name,
       position: [anchor.position[0], anchor.position[1], z],
     })
+  }
   return points
 }
 

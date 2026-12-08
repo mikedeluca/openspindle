@@ -144,7 +144,7 @@ See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses
 - Guided stock/workholding/origin/tool setup, editable facing with a feeds and speeds assistant, reusable local processes and sampled stock-removal playback
 - The job followed live in the 3D view, with the moves ahead, where the probe touches next and the time left
 - Xbox-style gamepad Step jogging and spindle controls, with continuous Direct steering on the simulator ([controls](docs/gamepad-prototype.md))
-- Machine controls, a console to send the machine one line at a time, the machine's camera, its height map and its stored anchors
+- Machine controls, going to entered coordinates or a point of a plate, a console to send the machine one line at a time, the machine's camera, its height map and its stored anchors
 - Machine alarms by name, with what clears them; a pressed E-stop and failed homing diagnosed, with a read of the home switches
 - A simulated Z1 to try jobs on without a machine, moving as the Z1's planner moves it, its camera picture drawn as the Z1's camera sees the bed (**Settings › General › Z1 Simulator device**)
 - A firmware configuration editor with verified saves, a saved vacuum-power default, and work-light brightness for each appearance with an inactivity timer; the machine's own light timer, which darkens a dimmed light as a job starts, turned off from the Device page

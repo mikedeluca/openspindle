@@ -55,6 +55,7 @@ import {
   assessMakeraPhysicalProgram,
 } from "./execution-safety.ts"
 import {
+  CLEARANCE_Z,
   MACHINE_Z,
   z1WorkBounds,
 } from "../../../domain/fixtures/makera-z1/work-envelope.ts"
@@ -297,6 +298,7 @@ export const makeraAdapter: FirmwareAdapter = {
     spindleRpmMax: SIMULATOR_SPINDLE_LIMITS.max,
     overrideMin: 50,
     overrideMax: 150,
+    clearanceZ: CLEARANCE_Z,
   },
   prepareProgram: prepareMakeraProgram,
   executionIssue: makeraExecutionIssue,

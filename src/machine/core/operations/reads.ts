@@ -405,3 +405,34 @@ export function readPlayingFile(
     }
   )
 }
+
+/** Whether every axis the machine reports is homed (its homed query and acknowledgement). */
+export function readHomed(
+  context: OperationContext,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<boolean> {
+  const { session, adapter } = context
+  let homed: boolean | null = null
+  return session.request<boolean>(
+    [adapter.job.homedQuery],
+    (event) => {
+      if (event.kind !== "line") return "ignored"
+      const parsed = adapter.job.homed(event.line.text)
+      if (parsed) {
+        homed = parsed.homed
+        return parsed.acknowledged ? { done: parsed.homed } : "consumed"
+      }
+      if (event.line.kind === "ack" && homed !== null) return { done: homed }
+      if (FAILURE_LINES.has(event.line.kind))
+        return {
+          fail: new MachineError(
+            "rejected",
+            `The device rejected the homed-axes check: ${excerpt(event.line.text)}`
+          ),
+        }
+      return "ignored"
+    },
+    { timeoutMs, timeoutMessage, signal: context.signal }
+  )
+}

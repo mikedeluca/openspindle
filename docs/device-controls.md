@@ -6,6 +6,18 @@ Device's right column includes **Useful tools** directly below **Spindle**. **An
 
 On Job, **Probe part Z before cutting** opens the Z guide at Run, then requires **Continue to cutting** after a verified surface measurement before the normal cutter-change prompt. See [Z surface](touch-off.md) for setup, limits and restrictions.
 
+## Go to
+
+The Jog card's **Go to** row moves the machine up to the clearance, then over in X and Y: **Clearance**, **Origin** (work X0 Y0), **Anchor 1** and **Anchor 2** go where the machine keeps them. **Coordinates…** opens **Go to coordinates** in the docked right sidebar, so the Device page, its Stop and the jog pads stay in reach. Opening it sends nothing.
+
+Enter **X** and **Y**, and optionally **Z**, in **Work** or **Machine** coordinates; the current position fills X and Y, and switching between the two converts what is entered by the offsets the machine reports between them. Work coordinates are placed where the machine reports the tool in both, so they follow its work offsets and the length of the tool it holds. An empty Z (**Stay up**) leaves the tool at the clearance height.
+
+**Point** lists the chosen **Plate**'s points, grouped by what they are on: the bed's holes and corners where no bed fixture covers it, each fixture's mount points (dowel holes and pins among them), the stock's corners, centre and top edges, the design's work origin and toolpath corners and centre, and the stored anchors. A point fills machine X and Y where the plate places it on the machine, from Anchor 1's stored position as [positioning from a picked point](#positioning-from-a-picked-point) does, and clears Z. Its plate must be set up for the connected device, with its anchors read from it and unchanged since, and the point within the machine's modeled travel; a point that is not is shown but cannot be chosen, with why. Choosing a point moves nothing.
+
+Under the entries the panel names the move, in machine coordinates, leg by leg. A Z under the clearance is said plainly: the tool goes down to it after moving in X and Y. **Go** sends the move; Stop shows in the panel while it runs.
+
+**Go** is admitted like **Go to**: an idle machine with a released emergency stop and the spindle reported stopped, and no height map applied (the machine applies it to machine-coordinate moves too; clear it first). Before anything moves, the device's anchors are read again and the target is refused outside the machine's travel (on the Z1, Anchor 1 −12 mm to +188 mm in X and Y, and machine Z −102 to −1), and the homed-axes query must report every axis homed. Then each leg is one `G53 G0` rapid, sent only once the one before it is acknowledged and the machine reports Idle there, with the command admitted again: up to the clearance (machine Z −3 on the Z1) unless the tool is higher already, over to X and Y, then to Z when one is entered. Nothing is retried; a leg that is not verified locks the machine out as any unverified motion does.
+
 ## Positioning from a picked point
 
 In Prepare, right-click a shown stock, fixture or bed surface and choose **Jog to point**. The resizable right sidebar shows the picked bed coordinates and target machine coordinates. Opening it sends nothing. The selected tool must be a supported library probe, active and measured with its signal cable connected; cutters are refused. Run **Run tool-setter detection** there, or explicitly confirm the existing measurement of the same fitted probe. Reconnection or uncertain state cannot reuse a completed run.
@@ -52,6 +64,7 @@ A written command is not a successful command. Without a program stream, success
 | Set work position       | `G10 L20 P0 X12.5` (one axis, from its tile)      | `ok`, WPos of that axis ≈ the value                                                                                      |
 | Set work origin         | `G10 L2 P0 X… Y…` (machine X and Y of work X0 Y0) | `ok`, the work origin's X and Y ≈ the values; work Z stays                                                               |
 | Go to                   | `M496.1`–`M496.4`: clearance, origin, anchor 1, 2 | up to the clearance, then X and Y: Idle after moving, or still Idle 1.5 s on; work X0 Y0 also by position                |
+| Go to coordinates       | `G53 G0 Z…`, `G53 G0 X… Y…`, then `G53 G0 Z…`     | each leg `ok`, then Idle at its target (±0.005 mm) before the next is sent; the move is checked first, as above          |
 | Set tool                | `M493.2 T<n>` (manual tool change only)           | `ok`, status T is n; nothing moves or is measured. **None** sets T-1, so the next change measures.                       |
 | Change tool             | `M6 T<n>` (manual tool change only)               | status Tool: waits for **Tool installed**, then measures. Disabled with **None** picked: there is no tool to change to.  |
 | Spindle start / speed   | `M3 S10000`                                       | `ok`, spindle on at that target. A running spindle without motion accepts a new speed (**Apply**).                       |

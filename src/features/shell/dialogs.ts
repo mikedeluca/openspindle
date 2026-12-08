@@ -37,6 +37,8 @@ export type WorkspaceDialog =
   | { readonly kind: "models"; readonly back?: WorkspaceDialog }
   | { readonly kind: "height-map" }
   | { readonly kind: "set-origin" }
+  /** Going to entered coordinates or a point of a plate. */
+  | { readonly kind: "go-to" }
   | { readonly kind: "fusion" }
   | {
       readonly kind: "fusion-pairing"
@@ -99,6 +101,7 @@ export function isGuideDialog(dialog: WorkspaceDialog | null): boolean {
     "anchor-calibration",
     "z-probe",
     "point-actions",
+    "go-to",
     "probe-diameter-calibration",
     "guided-setup",
     "facing",
