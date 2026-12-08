@@ -1,5 +1,6 @@
 import { readNcBlock } from "@/machine/contract"
 import type { NcPolicy } from "../compile/nc-unit"
+import type { GCodeSegment } from "../nc/gcode"
 import { error, operationSubject } from "../diagnostics"
 import type { Diagnostic } from "../diagnostics"
 import type { MachineLaser } from "../fixtures/fixture-kit"
@@ -90,4 +91,21 @@ export function resolveLaser(
     policy: LASER_NC,
     reviewLines: [],
   })
+}
+
+/**
+ * The share of full power each line's laser moves burn at, by line: the moves its machine makes
+ * with the laser module (`MachineLaser.toolNumber`) other than rapids, at the line's highest S.
+ */
+export function laserPowerByLine(
+  segments: readonly GCodeSegment[],
+  laser: MachineLaser
+): ReadonlyMap<number, number> {
+  const powers = new Map<number, number>()
+  for (const segment of segments) {
+    if (segment.rapid || segment.tool !== laser.toolNumber) continue
+    const share = segment.spindle / laser.fullPower
+    powers.set(segment.line, Math.max(powers.get(segment.line) ?? 0, share))
+  }
+  return powers
 }

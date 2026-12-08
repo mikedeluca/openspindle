@@ -40,7 +40,8 @@ const maxPlungeRate: StageRule<"move"> = {
   severity: "warning",
   configurable: true,
   limit: { unit: "mm/min", min: 1, max: 100_000, default: 300 },
-  test: ({ cutting, plungeRate }, limit) => !cutting || plungeRate <= limit,
+  test: ({ cutting, plungeRate }, limit) =>
+    !cutting || plungeRate <= limit + EPSILON,
   locate: ({ segment }) => [segment.line],
   measure: ({ plungeRate }) => plungeRate,
   explain: ({ worst, limit }) => ({

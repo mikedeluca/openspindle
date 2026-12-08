@@ -546,8 +546,9 @@ function* moveSubjects(
       segment,
       operationId,
       cutting: cutting(segment),
+      // The feed times the share of it that goes down: a straight plunge's share is exactly 1.
       plungeRate:
-        z1 < z0 ? (segment.feed * (z0 - z1)) / Math.hypot(travel, z1 - z0) : 0,
+        z1 < z0 ? segment.feed * ((z0 - z1) / Math.hypot(travel, z1 - z0)) : 0,
       depth: depths ? depths.depth : region.top - lowest,
       under: depths
         ? depths.under

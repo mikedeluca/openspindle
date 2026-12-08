@@ -17,6 +17,8 @@ import {
   boardFit,
   boardSides,
   plateSide,
+  TURN_BOARD_OVER,
+  turnsBoardOver,
   worksBack,
   worksOtherSide,
 } from "@/domain/pcb/board-steps"
@@ -106,6 +108,8 @@ export function BoardPanel({
   const otherWaiting = files.some(
     (operation) => isSuppressed(operation) && worksOtherSide(plate, operation)
   )
+  const plates = useWorkspace((state) => state.plates)
+  const turnedOver = turnsBoardOver(plate, plates)
   return (
     <FieldGroup className="gap-6">
       <FieldSet>
@@ -133,6 +137,7 @@ export function BoardPanel({
                 {side === "back" ? "front" : "back"} waits for Flip board
               </>
             )}
+            {turnedOver && <> · {TURN_BOARD_OVER}</>}
           </FieldDescription>
         )}
         <DiagnosticsList plate={plate} diagnostics={boardFindings} />

@@ -55,6 +55,7 @@ import {
   withAnchors,
   withTouchedWorkOrigin,
 } from "../plate/work-origin"
+import { pendingWhenEmpty } from "../pcb/generation"
 import { withStepsDone } from "../pcb/progress"
 import type { PcbTabStepId } from "../pcb/progress"
 import { fail, normalizeText, ok, schemaIssue } from "../primitives"
@@ -709,7 +710,7 @@ function commandResult(
           command.useDefaults &&
           plate.example &&
           !plate.operations.length &&
-          !setup.stock &&
+          (!setup.stock || setup.stockSource === "example") &&
           (!sameDevice || !setup.bedSetupId)
         const bedSetupId =
           sameDevice && !defaults
@@ -789,16 +790,16 @@ function commandResult(
           return fail("The plate already holds this operation.")
         const issue = schemaIssue(OperationSchema, command.operation)
         if (issue) return fail(`${command.operation.name}: ${issue}`)
+        const operation = {
+          ...command.operation,
+          source: pendingWhenEmpty(command.operation.source),
+        }
         const operations = [...plate.operations]
-        operations.splice(
-          command.index ?? operations.length,
-          0,
-          command.operation
-        )
+        operations.splice(command.index ?? operations.length, 0, operation)
         return ok(
           rebind(
             { ...plate, operations, example: false },
-            command.operation,
+            operation,
             state.tools,
             command.preferredTools
           )
@@ -898,7 +899,9 @@ function commandResult(
           const issue = schemaIssue(OperationSourceSchema, command.source)
           return issue
             ? fail(issue)
-            : ok(revise(operation, { source: command.source }))
+            : ok(
+                revise(operation, { source: pendingWhenEmpty(command.source) })
+              )
         },
         true
       )
