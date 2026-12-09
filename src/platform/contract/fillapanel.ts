@@ -86,6 +86,13 @@ export const PanelInfoSchema = z.object({
   halo: PanelHaloSchema.optional(),
   gamepad: z.object({
     supported: z.boolean(),
+    /**
+     * Extension: false until the panel has really tried Bluetooth. Its radio is only
+     * woken to pair, so `supported` alone means "not ruled out" until then.
+     */
+    checked: z.boolean().optional(),
+    /** Extension: why Bluetooth isn't working, or what it is doing. */
+    detail: Text(160).optional(),
     /** Bluetooth pairing mode is open. */
     pairing: z.boolean(),
     paired: z.object({ name: Text(64), address: Text(32) }).nullable(),

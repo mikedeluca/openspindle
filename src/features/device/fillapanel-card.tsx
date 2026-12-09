@@ -98,9 +98,15 @@ function gamepadLine(
   remote: RemoteGamepadStatus | undefined
 ): string {
   const pad = info.gamepad
-  if (!pad.supported) return "This panel has no gamepad support."
+  if (!pad.supported) {
+    return pad.detail
+      ? `No gamepad on this panel: ${pad.detail}.`
+      : "This panel has no gamepad support."
+  }
   const parts: string[] = []
   if (pad.pairing) parts.push("Pairing — hold the pad's pairing button")
+  else if (!pad.paired && pad.checked === false)
+    parts.push("Bluetooth not checked yet — pair a gamepad to test it")
   else if (!pad.paired) parts.push("No gamepad paired")
   else {
     const battery = pad.battery === null ? "" : `, battery ${pad.battery}%`

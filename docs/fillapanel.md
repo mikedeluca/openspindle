@@ -109,6 +109,7 @@ What the display shows now: a 24-bit BMP (`image/bmp`, 800 × 480 landscape as a
   },
   "gamepad": {
     "supported": true,
+    "checked": true,
     "pairing": false,
     "paired": {
       "name": "Xbox Wireless Controller",
@@ -169,7 +170,7 @@ Body: the firmware image (`Content-Type: application/octet-stream`, `Content-Len
 
 ### `POST /gamepad/pair` — token
 
-Until the panel's Bluetooth work lands, `gamepad.supported` is `false` and this and `DELETE /gamepad` answer 501 `unsupported`; the card then offers neither.
+Firmware without Bluetooth reports `gamepad.supported: false`, and this and `DELETE /gamepad` answer 501 `unsupported`; the card then offers neither and shows the panel's `detail`. The panel only wakes its Bluetooth radio (the ws43's C6) to pair or to reach a bonded pad, so until then it reports `supported: true` with `checked: false` ("not ruled out"); the card says "Bluetooth not checked yet — pair a gamepad to test it" and offers Pair gamepad, whose outcome settles it.
 
 Opens Bluetooth pairing for a gamepad (about 60 s); `gamepad.pairing` is `true` meanwhile. A newly paired pad replaces the old one.
 
