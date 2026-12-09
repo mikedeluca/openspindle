@@ -194,8 +194,10 @@ export const TURN_BOARD_OVER =
 
 /**
  * Whether a plate makes its board's other side with the board turned over: it goes onto pins
- * already standing (Dowel pins, Pins already installed), and another plate makes the other side.
- * The back mirrors about the flip axis, a line along Y, so the board turns over left to right.
+ * already standing (Dowel pins, Pins already installed), and a plate before it makes the other
+ * side. The first side's plate may stand on pins already installed too (pins kept in the bed),
+ * but the board goes onto it as it is, so only the later plate turns it over. The back mirrors
+ * about the flip axis, a line along Y, so the board turns over left to right.
  */
 export function turnsBoardOver(
   plate: Plate,
@@ -209,10 +211,10 @@ export function turnsBoardOver(
   )
   if (!pinned || !machinesPcb(plate)) return false
   const side = plateSide(plate)
-  return plates.some(
-    (other) =>
-      other.id !== plate.id && machinesPcb(other) && plateSide(other) !== side
-  )
+  const index = plates.findIndex(({ id }) => id === plate.id)
+  return plates
+    .slice(0, Math.max(index, 0))
+    .some((other) => machinesPcb(other) && plateSide(other) !== side)
 }
 
 /** Whether a PCB operation works the other side of the board than its plate makes. */
