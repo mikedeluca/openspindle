@@ -109,6 +109,8 @@ export function createHostHandlers(
       "fillaPanel.setWifi": ({ host, wifi }) =>
         services.fillaPanel.setWifi(host, wifi),
       "fillaPanel.reboot": ({ host }) => services.fillaPanel.reboot(host),
+      "fillaPanel.describeJob": ({ host, job }) =>
+        services.fillaPanel.describeJob(host, job),
       "fillaPanel.log": ({ host, since }) =>
         services.fillaPanel.log(host, since),
       "fillaPanel.screen": ({ host }) => services.fillaPanel.screen(host),

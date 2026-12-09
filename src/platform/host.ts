@@ -50,6 +50,7 @@ import type {
 } from "./contract/remote-gamepad"
 import type {
   PanelActionResult,
+  PanelJob,
   PanelLog,
   PanelScreen,
   PanelStatus,
@@ -262,6 +263,7 @@ export interface FillaPanelHost {
   pairGamepad: (host: string) => Promise<PanelActionResult>
   forgetGamepad: (host: string) => Promise<PanelActionResult>
   linkGamepad: (host: string) => Promise<PanelActionResult>
+  describeJob: (host: string, job: PanelJob) => Promise<PanelActionResult>
 }
 
 /**

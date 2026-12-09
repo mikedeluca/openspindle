@@ -174,6 +174,30 @@ export const PanelScreenSchema = z.strictObject({
 })
 export type PanelScreen = z.infer<typeof PanelScreenSchema>
 
+const Length = z.number().min(0).max(200)
+
+/** One tool of a job, as the panel shows it beside its number (PUT /api/v1/job). */
+export const PanelJobToolSchema = z.strictObject({
+  number: z.int().min(0).max(9999),
+  name: Text(64),
+  /** The tool library's kind ("flat end mill", "ball end mill", "drill", "engraving"…). */
+  kind: Text(40),
+  diameter: Length,
+  fluteLength: Length.optional(),
+  shankDiameter: Length.optional(),
+  /** Included angle of a V-bit's or drill's point, in degrees. */
+  tipAngle: z.number().min(0).max(180).optional(),
+  tipDiameter: Length.optional(),
+})
+export type PanelJobTool = z.infer<typeof PanelJobToolSchema>
+
+/** What Spinnvill tells a panel about the job it sends: its title and its tools. */
+export const PanelJobSchema = z.strictObject({
+  title: Text(63).optional(),
+  tools: z.array(PanelJobToolSchema).max(32),
+})
+export type PanelJob = z.infer<typeof PanelJobSchema>
+
 /** A panel as Spinnvill sees it: its information, or why it cannot be read. */
 export const PanelStatusSchema = z.strictObject({
   host: LocalIPv4Schema,
@@ -228,6 +252,12 @@ export const fillaPanelMethods = {
     params: z.strictObject(PanelTarget),
     result: PanelActionResultSchema,
     timeoutMs: 0,
+  },
+  /** Tells the panel the job's title and tools, so its screen names them. */
+  "fillaPanel.describeJob": {
+    params: z.strictObject({ ...PanelTarget, job: PanelJobSchema }),
+    result: PanelActionResultSchema,
+    timeoutMs: 10_000,
   },
   /** Opens the panel's Bluetooth pairing for a gamepad. */
   "fillaPanel.pairGamepad": {

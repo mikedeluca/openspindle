@@ -1,3 +1,4 @@
+import { useDescribeJobToPanel } from "@/features/device/fillapanel-job"
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { createAtom, useSelector } from "@tanstack/react-store"
@@ -237,6 +238,7 @@ export function useRunJob() {
   const configuration = useCachedConfiguration(connection.id)
   const run = useRunProgram()
   const simulateBed = useSimulateBed()
+  const describeToPanel = useDescribeJobToPanel(device)
   const startCut = (
     plate: Plate,
     compiled: CompiledPlate,
@@ -273,6 +275,9 @@ export function useRunJob() {
         device
       )
       jobSessionStore.actions.begin(session)
+      const project = workspace.state.project
+      const file = project.fileName.replace(/\.[^.]+$/, "")
+      describeToPanel(plate, file ? `${file} · ${label}` : label, library)
       recordHoldDownRun(
         device ? machineId(device) : null,
         plateHoldDown(plate.setup) !== null

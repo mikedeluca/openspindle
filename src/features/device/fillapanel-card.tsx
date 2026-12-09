@@ -1,6 +1,5 @@
 import { useId, useState } from "react"
 import { useForm } from "@tanstack/react-form"
-import { useQuery } from "@tanstack/react-query"
 import { PanelTop, TriangleAlert } from "lucide-react"
 import { z } from "zod"
 import {
@@ -34,43 +33,14 @@ import {
   useFillaPanelStatus,
 } from "@/platform/fillapanel"
 import type { PanelRequest } from "@/platform/fillapanel"
-import {
-  useMachineHost,
-  useMachineSnapshot,
-  useSetRoutePreference,
-} from "@/platform/machine"
+import { useMachineSnapshot, useSetRoutePreference } from "@/platform/machine"
 import { Switch } from "@/components/ui/switch"
 import { useRemoteGamepadStatus } from "@/platform/remote-gamepad"
 import { ControlCard } from "./device-control-card"
 import { FillaPanelHalo } from "./fillapanel-halo"
+import { usePanelHost } from "./fillapanel-job"
 
 const TokenFormSchema = z.object({ token: PanelTokenSchema })
-
-/**
- * The panel attached to the connected machine: the address the connection goes through, or a
- * panel announcing itself for the same machine on the network while the connection goes to
- * the machine's own address.
- */
-function usePanelHost(device: ConnectedDevice | null): string | null {
-  const machine = useMachineHost()
-  const direct =
-    device !== null && device.transport !== "serial" && !device.bridge
-  const nearby = useQuery({
-    queryKey: ["fillaPanel", "nearby", device?.name ?? ""],
-    queryFn: () => machine.discover(),
-    enabled: direct,
-    staleTime: 60_000,
-    retry: false,
-  })
-  if (!device || device.transport === "serial") return null
-  if (device.bridge?.product === "FillaPanel") return device.host
-  return (
-    nearby.data?.find(
-      (found) =>
-        found.bridge?.product === "FillaPanel" && found.name === device.name
-    )?.host ?? null
-  )
-}
 
 function uptime(seconds: number): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`

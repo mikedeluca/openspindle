@@ -17,6 +17,7 @@ import {
 import type {
   PanelActionResult,
   PanelInfo,
+  PanelJob,
   PanelLog,
   PanelScreen,
   PanelStatus,
@@ -256,6 +257,18 @@ export class FillaPanelService {
   reboot(host: string): Promise<PanelActionResult> {
     return this.change(host, "restart", true, (token) =>
       request(host, "/reboot", { method: "POST", token, timeoutMs: WRITE_MS })
+    )
+  }
+
+  /** The job's title and tools, for the panel's screen; any state, a running job included. */
+  describeJob(host: string, job: PanelJob): Promise<PanelActionResult> {
+    return this.change(host, "the job's tools", false, (token) =>
+      request(host, "/job", {
+        method: "PUT",
+        token,
+        json: job,
+        timeoutMs: WRITE_MS,
+      })
     )
   }
 

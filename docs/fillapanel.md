@@ -190,6 +190,26 @@ Forgets the paired pad and disconnects it.
 
 Where to send the pad, and the pairing key (32 hex characters) to seal the [remote gamepad protocol](remote-gamepad.md#wire-protocol-version-1) with. The panel keeps the key secret (never in `/info` or logs) and starts a session at once. `DELETE /gamepad/spinnvill` stops sending and forgets it.
 
+### `PUT /job` — token
+
+```json
+{
+  "title": "monitor-v1-board · Plate 1",
+  "tools": [
+    {
+      "number": 4,
+      "name": "Corn bit Ø0.6 × 3 mm",
+      "kind": "flat end mill",
+      "diameter": 0.6,
+      "fluteLength": 3,
+      "shankDiameter": 3.175
+    }
+  ]
+}
+```
+
+What the job is called and what its tool numbers are, as the panel shows them: the machine only reports a number, so the panel's screens would otherwise say "T4". Each **Run** sends it, when the connection goes through a panel or a panel announces itself for the same machine: the title is the project's file name and the plate's label, and the tools are the plate's numbered tools from the tool library (name, kind, diameter, and where the library has them flute length, shank diameter, the point's included angle and tip diameter, in millimeters and degrees). The panel names the bit in the spindle and draws it from these sizes. The run never waits for it, and a panel that cannot be reached only keeps showing numbers. `tools` replaces what the panel knew; `DELETE /job` forgets it.
+
 ### Panel extensions
 
 The panel also serves `GET /wifi` (the `network.wifi` object), `POST /machine/pair` (`{"action": "accept" | "forget"}`, or `{"name", "wifiIp"}` to set the attached machine by hand) and `POST /hostname` (`{"hostname": "shop-z1"}`, or `null` to derive it again). Spinnvill does not use them yet.
