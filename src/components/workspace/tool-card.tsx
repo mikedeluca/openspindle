@@ -10,11 +10,12 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
-import { useToolThumbnail } from "@/app/tools/tool-picture-cache"
+import { drawsBit, useToolThumbnail } from "@/app/tools/tool-picture-cache"
 import type { ToolPictureSource } from "@/app/tools/tool-picture-cache"
 import { isLaser, isProbe } from "@/domain/tools/tool"
 import { formatToolNumber } from "@/domain/tools/format"
 import type { Tool } from "@/domain/tools/tool"
+import { BitDrawing } from "./bit-drawing"
 import { ToolImage } from "./tool-image"
 import type { ToolImageSubject } from "./tool-image"
 
@@ -41,11 +42,31 @@ export type ToolCardProps = {
   "aria-label"?: string
 }
 
+/** The card's picture box in CSS pixels: `h-10 w-6`. */
+const CARD_PICTURE = { width: 24, height: 40 }
+
+/**
+ * A supplied picture, else a cutter without a 3D model as its bit drawing, else the
+ * library's rendered thumbnail ({@link RenderedCardPicture}).
+ */
+function CardPicture({ tool }: { tool: CardTool }) {
+  if (!tool.picture && drawsBit(tool))
+    return (
+      <BitDrawing
+        tool={tool}
+        width={CARD_PICTURE.width}
+        height={CARD_PICTURE.height}
+        className="h-10 w-6"
+      />
+    )
+  return <RenderedCardPicture tool={tool} />
+}
+
 /**
  * The tool's thumbnail as the tool library draws it (`useToolThumbnail`), else its photo, else
  * a placeholder. The card draws nothing itself, so cards share one cached drawing.
  */
-function CardPicture({ tool }: { tool: CardTool }) {
+function RenderedCardPicture({ tool }: { tool: CardTool }) {
   const picture = useToolThumbnail(tool)
   if (!picture) return <ToolImage tool={tool} fallback className="h-10 w-6" />
   return (

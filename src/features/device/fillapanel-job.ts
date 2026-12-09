@@ -51,6 +51,11 @@ function panelTool(number: number, tool: Tool): PanelJobTool {
     shankDiameter: positive(geometry.shankDiameter),
     tipAngle: tipAngle === undefined ? undefined : Math.min(tipAngle, 180),
     tipDiameter: positive(geometry.tipDiameter),
+    flutes:
+      tool.flutes !== null && tool.flutes >= 1 && tool.flutes <= 12
+        ? tool.flutes
+        : undefined,
+    coating: tool.coating?.slice(0, 32) ?? undefined,
   }
 }
 

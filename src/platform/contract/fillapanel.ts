@@ -188,6 +188,9 @@ export const PanelJobToolSchema = z.strictObject({
   /** Included angle of a V-bit's or drill's point, in degrees. */
   tipAngle: z.number().min(0).max(180).optional(),
   tipDiameter: Length.optional(),
+  flutes: z.int().min(0).max(12).optional(),
+  /** The library's coating ("TiN", "Nano blue", "DLC"…), which colors the drawing. */
+  coating: Text(32).optional(),
 })
 export type PanelJobTool = z.infer<typeof PanelJobToolSchema>
 
