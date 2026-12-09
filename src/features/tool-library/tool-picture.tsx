@@ -6,8 +6,10 @@ import {
   useSyncExternalStore,
 } from "react"
 import { cn } from "cn"
+import { BitDrawing } from "@/components/workspace/bit-drawing"
 import {
   TOOL_THUMBNAIL,
+  drawsBit,
   pictureShape,
   pictureSubject,
   toolPictureCache,
@@ -38,22 +40,37 @@ export const PORTRAIT: ToolPictureSize = {
   className: "h-96 w-32",
 }
 
+type ToolPictureProps = {
+  tool: ToolPictureSource
+  framing: ToolFraming
+  size: ToolPictureSize
+  className?: string
+}
+
+/**
+ * A picture of the tool: a cutter without a 3D model as its flat bit drawing, else a rendered
+ * picture ({@link RenderedPicture}).
+ */
+export function ToolPicture(props: ToolPictureProps) {
+  const { tool, size, className } = props
+  if (drawsBit(tool))
+    return (
+      <BitDrawing
+        tool={tool}
+        width={size.width}
+        height={size.height}
+        className={cn(size.className, className)}
+      />
+    )
+  return <RenderedPicture {...props} />
+}
+
 /**
  * A rendered picture of the tool: its 3D model, or the tool its dimensions describe, or
  * nothing without either. Pictures render once and are cached; while a changed tool renders,
  * the previous picture stays.
  */
-export function ToolPicture({
-  tool,
-  framing,
-  size,
-  className,
-}: {
-  tool: ToolPictureSource
-  framing: ToolFraming
-  size: ToolPictureSize
-  className?: string
-}) {
+function RenderedPicture({ tool, framing, size, className }: ToolPictureProps) {
   const model = tool.model ?? null
   const shape = model === null ? pictureShape(tool) : null
   const subject = useMemo(() => pictureSubject(model, shape), [model, shape])

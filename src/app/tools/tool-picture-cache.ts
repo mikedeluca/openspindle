@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
+import { bitShape } from "@/domain/tools/bit-drawing"
 import { toolShape } from "@/domain/tools/tool-shape"
 import type { ToolShape, ToolShapeSource } from "@/domain/tools/tool-shape"
 import type { Tool } from "@/domain/tools/tool"
@@ -23,7 +24,12 @@ export type ToolPictureRequest = {
  * describe. Partial tool records may omit models or dimensions.
  */
 export type ToolPictureSource = Pick<Tool, "kind" | "diameter"> &
-  Partial<Pick<Tool, "model" | "geometry" | "shaft">>
+  Partial<
+    Pick<
+      Tool,
+      "model" | "geometry" | "shaft" | "name" | "flutes" | "coating" | "probe"
+    >
+  >
 
 /**
  * The picture beside a tool's name, in the library's list and on tool cards: its cutting end,
@@ -40,9 +46,22 @@ const CACHE_LIMIT = 600
 /** Models a key names by number, as a chosen model's URL is its whole file (up to 1.4 MB). */
 const MODEL_KEY_LIMIT = 50
 
-/** The shape the tool's dimensions describe; null without them, or when they describe none. */
+/**
+ * Whether the tool is shown as its bit drawing (`BitDrawing`) rather than a rendered picture:
+ * every probe, and a cutter or a laser module without a 3D model.
+ */
+export function drawsBit(tool: ToolPictureSource) {
+  const shape = bitShape(tool)
+  if (shape === "probe") return true
+  return !tool.model && shape !== null
+}
+
+/**
+ * The shape the tool's dimensions describe; null without them, when they describe none, or
+ * for a tool shown as its bit drawing.
+ */
 export function pictureShape(tool: ToolPictureSource): ToolShape | null {
-  if (!tool.geometry || !tool.shaft) return null
+  if (!tool.geometry || !tool.shaft || drawsBit(tool)) return null
   return toolShape(tool as ToolShapeSource)
 }
 
@@ -55,9 +74,9 @@ export function pictureSubject(
   return shape && { shape }
 }
 
-/** Whether the tool has a picture: a 3D model, or dimensions that describe a shape. */
+/** Whether the tool has a picture: a 3D model, a bit drawing, or dimensions that describe a shape. */
 export const hasToolPicture = (tool: ToolPictureSource) =>
-  !!tool.model || pictureShape(tool) !== null
+  !!tool.model || drawsBit(tool) || pictureShape(tool) !== null
 
 type Painter = (key: string, request: ToolPictureRequest) => void
 
