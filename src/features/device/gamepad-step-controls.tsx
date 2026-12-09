@@ -13,6 +13,26 @@ import { isSimulator } from "@/machine/contract"
 import type { MachineSnapshot } from "@/machine/contract"
 import { useMachineSnapshot } from "@/platform/machine"
 import { useGamepadStepJog } from "./use-gamepad-step-jog"
+import { useRemoteGamepadStatus } from "@/platform/remote-gamepad"
+import type { RemoteGamepadStatus } from "@/platform/contract/remote-gamepad"
+
+/** The paired panel's pad, its battery and its link, while the remote gamepad is on. */
+function remotePadLine(status: RemoteGamepadStatus | undefined): string | null {
+  if (!status?.settings.enabled || !status.pairing) return null
+  const { link, pairing } = status
+  const parts = [`Remote gamepad on ${pairing.panelId}`]
+  if (link.pad?.connected) parts.push(link.pad.name || "pad connected")
+  else if (link.state === "live") parts.push("no pad connected to the panel")
+  if (link.pad?.connected && link.pad.battery !== null)
+    parts.push(`battery ${link.pad.battery}%`)
+  if (link.state === "live")
+    parts.push(`live, ${Math.round(link.rateHz)} Hz, ${link.lossPercent}% lost`)
+  else if (link.lastSeenAt !== null)
+    parts.push(`last seen ${new Date(link.lastSeenAt).toLocaleTimeString()}`)
+  else parts.push("not heard yet")
+  if (link.wifiRssi !== null) parts.push(`panel Wi-Fi ${link.wifiRssi} dBm`)
+  return parts.join(" · ")
+}
 
 /** Controller input using the connected machine's supported motion modes. */
 export function GamepadStepControls({
@@ -46,6 +66,7 @@ export function GamepadStepControls({
     stop,
   })
   const selected = input.selected
+  const remoteLine = remotePadLine(useRemoteGamepadStatus().data)
   const canArm =
     selected?.supported === true &&
     snapshot.simulatorController.arm.allowed &&
@@ -83,6 +104,11 @@ export function GamepadStepControls({
         </Field>
       )}
       <FieldDescription>{status}</FieldDescription>
+      {remoteLine && (
+        <FieldDescription className="font-numeric">
+          {remoteLine}
+        </FieldDescription>
+      )}
       <Field>
         <FieldLabel htmlFor={modeId}>Control mode</FieldLabel>
         <OptionSelect

@@ -580,6 +580,7 @@ export class MachineSession {
           host: this.target.host,
           port: this.target.port,
           model: identity.model,
+          ...(this.target.bridge ? { bridge: this.target.bridge } : {}),
         }
       this.trace.record(
         "note",

@@ -36,7 +36,7 @@ One module owns the machine: `MachineController` in `src/machine/core`, hosted i
 
 ## Admission and availability
 
-Connect device accepts a physical Z1 on the local network (discovery or a manually entered IPv4 address, normally port 2222) and the local simulator. Connection verifies the firmware identity and telemetry; connecting does not jog, home, start the spindle or run a program. Ordinary screen controls and Job Run use the existing physical adapter. Gamepad Step mode supports finite physical Z1 jogging; Direct steering uses the local simulator only. Physical gamepad motion and facing still require hands-on verification.
+Connect device accepts a physical Z1 on the local network (discovery or a manually entered IPv4 address, normally port 2222) and the local simulator. A machine reachable both through a [FillaPanel](fillapanel.md) and on its own Wi-Fi address is listed once, with a button per route; the connection shows the route it takes. Spinnvill's own connections (at launch and after a drop) prefer the panel while the machine is idle and fall back to Wi-Fi when the panel does not answer, saying so on the Device tab; a route chosen in Connect device is kept for the session, and a job never changes route ([choosing the route](fillapanel.md#choosing-the-route)). Connection verifies the firmware identity and telemetry; connecting does not jog, home, start the spindle or run a program. Ordinary screen controls and Job Run use the existing physical adapter. Gamepad Step mode supports finite physical Z1 jogging; Direct steering uses the local simulator only. Physical gamepad motion and facing still require hands-on verification.
 
 Every request passes one admission chain, the command rules (`contract/command-rules.ts`, [rules](workspace-model.md#rules)) that `core/admission.ts` runs, before anything is sent:
 
@@ -130,5 +130,7 @@ While the machine is halted, the Device page and the Job tab name why, from the 
 ## Gamepad controls
 
 The Jog card offers Xbox-style gamepad controls with standard Gamepad API mapping. Other mappings remain input-monitor only. Arming is explicit and requires centred sticks and released buttons. Step mode sends one finite X, Y or Z jog per gesture, with LB held; Direct steering is available only on the simulator. RB with D-pad left/right selects step size; L3 cycles jog speed. B requests Stop and disarms. X is the spindle modifier, with A to start, Y to stop and D-pad up/down to change target RPM.
+
+A gamepad paired to a FillaPanel on the machine is another controller in the list, read the same way and under the same rules; it is off until Settings › Remote gamepad turns it on and pairs the panel ([remote-gamepad.md](remote-gamepad.md)).
 
 Controller ownership is tied to the current machine connection. Focus loss, stale input, controller changes and mode changes require rearming. Physical interrupted motion uses the firmware halt into Alarm; an unconfirmed stop keeps the connection locked out with Stop available. See [gamepad-prototype.md](gamepad-prototype.md) for the bindings and physical-verification limits.

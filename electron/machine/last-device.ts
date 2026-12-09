@@ -18,7 +18,10 @@ const StoredSchema = z.object({
 })
 
 const same = (a: ConnectTarget, b: ConnectTarget) =>
-  sameEndpoint(a, b) && a.name === b.name
+  sameEndpoint(a, b) &&
+  a.name === b.name &&
+  ("bridge" in a ? a.bridge?.name : undefined) ===
+    ("bridge" in b ? b.bridge?.name : undefined)
 
 /** The device the app last connected to, in the app's data folder, so a launch can try it again. */
 export class LastDevice {
@@ -70,6 +73,7 @@ export class LastDevice {
             host: device.host,
             port: device.port,
             name: device.name,
+            ...(device.bridge ? { bridge: device.bridge } : {}),
           }
     if (this.remembered && same(this.remembered, target)) return
     this.remembered = target

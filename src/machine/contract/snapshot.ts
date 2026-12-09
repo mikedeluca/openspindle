@@ -10,11 +10,26 @@ import { TelemetrySchema } from "./telemetry.ts"
 export const MachineModelSchema = DisplayNameSchema
 export type MachineModel = z.infer<typeof MachineModelSchema>
 
+/**
+ * A device on the network that relays to a machine, such as a panel attached to it: the route
+ * to the machine goes through it. The machine keeps its own name, so a route through a bridge
+ * and the machine's own address are one machine.
+ */
+export const BridgeSchema = z.strictObject({
+  /** What relays, such as FillaPanel. */
+  product: DisplayNameSchema,
+  /** The name it announces itself by. */
+  name: DisplayNameSchema,
+})
+export type Bridge = z.infer<typeof BridgeSchema>
+
 export const TcpTargetSchema = z.strictObject({
   transport: z.literal("tcp").optional(),
   host: LocalIPv4Schema,
   port: PortSchema,
   name: DisplayNameSchema.optional(),
+  /** The bridge the address is, when it is not the machine itself. */
+  bridge: BridgeSchema.optional(),
 })
 export const SerialTargetSchema = z.strictObject({
   transport: z.literal("serial"),
@@ -37,7 +52,14 @@ export const ConnectTargetSchema = z.union([
 ])
 export type ConnectTarget = z.infer<typeof ConnectTargetSchema>
 export type SerialTarget = z.infer<typeof SerialTargetSchema>
-const confirmation = { confirmed: z.boolean().optional() }
+const confirmation = {
+  confirmed: z.boolean().optional(),
+  /**
+   * Made by the app on its own (at launch), not chosen in Connect device: the route to the
+   * machine follows the route preference (docs/fillapanel.md#choosing-the-route).
+   */
+  automatic: z.boolean().optional(),
+}
 export const ConnectRequestSchema = z.union([
   TcpTargetSchema.extend(confirmation),
   SerialTargetSchema.extend(confirmation),
@@ -60,10 +82,17 @@ export const DisconnectRequestSchema = z.strictObject({
 export type DisconnectRequest = z.infer<typeof DisconnectRequestSchema>
 
 export const NetworkDeviceSchema = z.object({
+  /** The machine's name; a bridge announces the name of the machine it relays to. */
   name: DisplayNameSchema,
   host: LocalIPv4Schema,
   port: PortSchema,
   busy: z.boolean(),
+  /** Set when the announcement is a bridge's rather than the machine's own. */
+  bridge: BridgeSchema.optional(),
+  /** The network the machine's own address is on, where its firmware adapter knows it. */
+  network: DisplayNameSchema.optional(),
+  /** The machine's state as the announcement says, where it says one (such as Idle). */
+  state: DisplayNameSchema.optional(),
 })
 export type NetworkDevice = z.infer<typeof NetworkDeviceSchema>
 
@@ -74,6 +103,7 @@ export const ConnectedDeviceSchema = z.union([
     host: LocalIPv4Schema,
     port: PortSchema,
     model: MachineModelSchema,
+    bridge: BridgeSchema.optional(),
   }),
   SerialTargetSchema.omit({ profile: true }).extend({
     name: DisplayNameSchema,
@@ -99,6 +129,12 @@ export function endpointLabel(target: ConnectTarget | ConnectedDevice) {
   if (target.transport === "serial")
     return target.pathHint ? `USB · ${target.pathHint}` : "USB serial"
   return `${target.host}:${target.port}`
+}
+/** How the connection reaches the machine: its address, and the bridge it goes through. */
+export function routeLabel(target: ConnectTarget | ConnectedDevice) {
+  if (target.transport !== "serial" && target.bridge)
+    return `via ${target.bridge.product} · ${endpointLabel(target)}`
+  return endpointLabel(target)
 }
 function associatedProfile(target: ConnectTarget | ConnectedDevice) {
   if ("profile" in target) return target.profile?.id
@@ -207,6 +243,13 @@ export const MachineSnapshotSchema = z.object({
      * restarts. A new connection, as after Reset, starts without them.
      */
     restartNeeded: z.boolean(),
+    /** Why the connection took another route than preferred, such as a panel not answering. */
+    routeNote: z.string().nullable(),
+    /**
+     * Whether the connected machine is connected through its bridge when one is available; null
+     * without a named network connection.
+     */
+    preferBridge: z.boolean().nullable(),
   }),
   features: MachineFeaturesSchema.nullable(),
   telemetry: TelemetrySchema.nullable(),
@@ -256,6 +299,8 @@ export function disconnectedSnapshot(
       restarting: false,
       reconnecting: false,
       restartNeeded: false,
+      routeNote: null,
+      preferBridge: null,
     },
     features: null,
     telemetry: null,

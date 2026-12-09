@@ -29,6 +29,8 @@ function machineOver(peer: Peer<MachineContract>): MachineHost {
     execute: (command, signal) =>
       peer.call("machine.execute", command, signal ? { signal } : {}),
     simulateBed: (bed) => peer.call("machine.simulateBed", bed),
+    setRoutePreference: (name, preferBridge) =>
+      peer.call("machine.setRoutePreference", { name, preferBridge }),
     sendConsoleLine: (line) => peer.call("machine.sendConsoleLine", { line }),
     stop: () => peer.call("machine.stop", undefined),
     reset: () => peer.call("machine.reset", undefined),
@@ -85,6 +87,7 @@ function unreachableMachine(error: string | null): MachineHost {
     disconnect: refuse,
     execute: refuse,
     simulateBed: refuse,
+    setRoutePreference: refuse,
     beginSimulatedJog: refuse,
     sampleSimulatedJog: refuse,
     actionSimulatedJog: refuse,

@@ -16,6 +16,7 @@ import { FieldDescription } from "@/components/ui/field"
 import { Badge } from "@/components/ui/badge"
 import {
   endpointLabel,
+  routeLabel,
   MachineCommandSchema,
   isFresh,
   outsideLimits,
@@ -33,6 +34,7 @@ import { DeviceCoordinatesCard } from "./device-coordinates-card"
 import { DeviceJogCard } from "./device-jog-card"
 import { DeviceOverridesCard } from "./device-overrides-card"
 import { DeviceSimulatorCard } from "./device-simulator-card"
+import { FillaPanelCard } from "./fillapanel-card"
 import { DeviceSpindleCard } from "./device-spindle-card"
 import { DeviceStatusCard } from "./device-status-card"
 import { DeviceToolCard } from "./device-tool-card"
@@ -136,7 +138,12 @@ export function DevicePanel({
           <div className="flex min-w-0 flex-col gap-1">
             <h2>{device?.name ?? "No device connected"}</h2>
             {device && (
-              <FieldDescription>{endpointLabel(device)}</FieldDescription>
+              <FieldDescription>{routeLabel(device)}</FieldDescription>
+            )}
+            {device && snapshot.connection.routeNote && (
+              <FieldDescription role="status" className="text-warning">
+                {snapshot.connection.routeNote}
+              </FieldDescription>
             )}
           </div>
           <Badge variant={state === "Alarm" ? "destructive" : "secondary"}>
@@ -329,6 +336,7 @@ export function DevicePanel({
           />
           {usefulTools}
           <DeviceSimulatorCard device={device} />
+          <FillaPanelCard device={device} />
         </div>
       </div>
       <FieldDescription

@@ -110,6 +110,15 @@ export const FILE_KINDS = {
     maxBytes: 32 * MiB,
     mime: "text/plain",
   },
+  /** A picture saved from the app, such as a FillaPanel's screen. */
+  image: {
+    title: "PNG image",
+    extensions: ["png"],
+    saveExtensions: ["png"],
+    binary: true,
+    maxBytes: 16 * MiB,
+    mime: "image/png",
+  },
   /** A Gerber or Excellon drill file a PCB operation keeps (the PCB inputs' extensions). */
   pcb: {
     title: "PCB file",
@@ -144,6 +153,7 @@ export const FileKindSchema = z.enum([
   "inspectionCsv",
   "trace",
   "log",
+  "image",
   "pcb",
 ])
 export type FileKind = z.infer<typeof FileKindSchema>

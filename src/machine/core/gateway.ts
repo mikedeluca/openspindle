@@ -89,6 +89,12 @@ export class MachineGateway {
     return this.controller.sendConsoleLine(line)
   }
 
+  /** The user's route preference for a machine; only the app sets it. */
+  setRoutePreference(input: unknown): Promise<MachineSnapshot> {
+    this.requireApp()
+    return this.controller.setRoutePreference(input)
+  }
+
   /** The plate's bed, for the simulator only; only the app sends one. */
   simulateBed(bed: unknown): Promise<MachineSnapshot> {
     this.requireApp()

@@ -71,24 +71,30 @@ export class DiscoveryService {
     return this.current
   }
 
+  /** Every route heard to a machine of this name: its own address and its bridges'. */
+  routesOf(name: string): NetworkDevice[] {
+    return [...this.heard.values()].filter((device) => device.name === name)
+  }
+
   /** The device that announced itself at a host and port, if one was heard. */
   announced(target: DeviceAddress): NetworkDevice | undefined {
     return this.heard.get(address(target))
   }
 
   /**
-   * The name a device at a host and port announces, listening once if it has not been heard
-   * yet. Null when nothing announces there (or listening fails): the caller names it by host.
+   * The device that announces itself at a host and port, listening once if it has not been
+   * heard yet. Null when nothing announces there (or listening fails): the caller names it by
+   * host.
    */
-  async nameOf(target: DeviceAddress): Promise<string | null> {
+  async find(target: DeviceAddress): Promise<NetworkDevice | null> {
     const known = this.announced(target)
-    if (known) return known.name
+    if (known) return known
     try {
       await this.discover()
     } catch {
       return null
     }
-    return this.announced(target)?.name ?? null
+    return this.announced(target) ?? null
   }
 
   dispose() {

@@ -253,8 +253,45 @@ function parseAnnouncement(
   const portNumber = Number(port)
   if (portNumber < 1 || portNumber > 65535) return null
   // The sender is authoritative: an announcement cannot redirect a connection elsewhere.
-  return { name, host: sender, port: portNumber, busy: busy === "1" }
+  const device = {
+    host: sender,
+    port: portNumber,
+    busy: busy === "1",
+    // A FillaPanel ends its announcement with the machine's state word; a version is none.
+    ...(version && Z1_STATES.includes(version) ? { state: version } : {}),
+  }
+  const bridge = ANNOUNCED_BRIDGES.find(
+    ({ suffix }) => name.endsWith(suffix) && name.length > suffix.length
+  )
+  if (bridge)
+    return {
+      ...device,
+      name: name.slice(0, -bridge.suffix.length),
+      bridge: { product: bridge.product, name },
+    }
+  // A Z1 is on the network over its Wi-Fi; a simulator on this computer is not.
+  if (sender.startsWith("127.")) return { ...device, name }
+  return { ...device, name, network: "Wi-Fi" }
 }
+
+/** The state words a Z1's status uses, which a FillaPanel's announcement ends with. */
+const Z1_STATES = [
+  "Idle",
+  "Run",
+  "Hold",
+  "Pause",
+  "Tool",
+  "Wait",
+  "Home",
+  "Alarm",
+  "Sleep",
+]
+
+/**
+ * Devices that relay to a Z1 and announce themselves as it does, named after it: a FillaPanel
+ * attached to a Z1 announces "<Z1 name>_panel" (docs/fillapanel.md).
+ */
+const ANNOUNCED_BRIDGES = [{ suffix: "_panel", product: "FillaPanel" }]
 
 export const makeraAdapter: FirmwareAdapter = {
   simulatorJog: simulatorJogProtocol,

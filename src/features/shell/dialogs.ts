@@ -39,6 +39,12 @@ export type WorkspaceDialog =
   | { readonly kind: "set-origin" }
   /** Going to entered coordinates or a point of a plate. */
   | { readonly kind: "go-to" }
+  /** A FillaPanel's own Wi-Fi network, set through its API. */
+  | { readonly kind: "fillapanel-wifi"; readonly host: string }
+  /** A FillaPanel's recent log, followed while open. */
+  | { readonly kind: "fillapanel-log"; readonly host: string }
+  /** What a FillaPanel's display shows, refreshed while open. */
+  | { readonly kind: "fillapanel-screen"; readonly host: string }
   | { readonly kind: "fusion" }
   | {
       readonly kind: "fusion-pairing"

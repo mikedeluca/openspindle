@@ -102,6 +102,24 @@ export interface MachineJournal {
   observe: (snapshot: MachineSnapshot) => void
   frame: (jpeg: Uint8Array, at: number) => void
 }
+/**
+ * Devices that relay to a machine (bridges, such as a FillaPanel) and the user's choice, per
+ * machine, of connecting through one.
+ */
+export interface BridgeRoutes {
+  /**
+   * What the bridge at this address says now, or null when it does not answer: the machine it
+   * relays to (null when none, or not the one it is paired with), and whether that machine is
+   * idle by the bridge's own gate.
+   */
+  bridgeStatus: (
+    host: string
+  ) => Promise<{ machine: string | null; idle: boolean } | null>
+  /** Whether to connect to the machine through its bridge when one is available. */
+  preferBridge: (machine: string) => boolean
+  setPreferBridge: (machine: string, prefer: boolean) => Promise<void>
+}
+
 export type MachinePorts = {
   readonly journal?: MachineJournal
   readonly clock: Clock
@@ -114,4 +132,6 @@ export type MachinePorts = {
   readonly programs?: ProgramPreparer
   /** Without one, the core logs nothing. */
   readonly log?: MachineLog
+  /** Without one, a connection keeps the route it was given. */
+  readonly bridges?: BridgeRoutes
 }
