@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { z } from "zod"
 import { Check, Plus } from "lucide-react"
 import { useForm } from "@tanstack/react-form"
 import { toast } from "sonner"
@@ -29,17 +30,16 @@ import { AppDialog } from "@/features/shell/app-dialog"
 import { STOCK_MATERIALS, StockSchema } from "@/domain/stock/stock"
 import type { Stock } from "@/domain/stock/stock"
 import { StockSwatch } from "./stock-swatch"
+import { CutoutFields } from "./cutout-fields"
 
 const MATERIAL_OPTIONS = STOCK_MATERIALS.map((material) => ({
   value: material,
   label: material,
 }))
 
-const CustomStockSchema = StockSchema.pick({
-  name: true,
-  material: true,
-}).extend({
+const CustomStockSchema = z.object({
   name: StockSchema.shape.name.max(45, "Use at most 45 characters."),
+  material: StockSchema.shape.material,
 })
 
 const dimensions = (stock: Stock) =>
@@ -144,6 +144,24 @@ export function StockDialog({
   )
   const [chosenId, setChosenId] = useState(current?.id)
   const chosen = stocks.find((stock) => stock.id === chosenId)
+  const editStock = (next: Stock) => {
+    const command: WorkspaceCommand =
+      next.id === current?.id
+        ? {
+            type: "plate.setup",
+            plateId,
+            patch: { stock: next, stockSource: "assigned" },
+          }
+        : {
+            type: "library.stocks",
+            stocks: stocks.map((stock) =>
+              stock.id === next.id ? next : stock
+            ),
+          }
+    const result = workspace.dispatch(command)
+    if (!result.ok) toast.error(result.error)
+  }
+  const edited = !chosen || chosen.id === current?.id ? current : chosen
   const use = () => {
     if (!chosen) return
     const commands: WorkspaceCommand[] = [
@@ -242,7 +260,7 @@ export function StockDialog({
                 <ItemContent>
                   <ItemTitle>{stock.name}</ItemTitle>
                   <ItemDescription>
-                    {stock.material} ·{" "}
+                    {stock.material} ·
                     <span className="font-numeric">{dimensions(stock)}</span> mm
                   </ItemDescription>
                 </ItemContent>
@@ -251,6 +269,9 @@ export function StockDialog({
             )
           })}
         </div>
+        {edited && (
+          <CutoutFields key={edited.id} stock={edited} onChange={editStock} />
+        )}
         <CustomStockForm
           onAdd={(stock) => {
             workspace.dispatch({

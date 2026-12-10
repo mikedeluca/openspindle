@@ -101,7 +101,7 @@ export function libraryRepository(storage: StoragePort) {
   return new Repository<WorkspaceLibrary>(storage, {
     key: "library",
     title: "The tool, stock and laser material libraries",
-    version: 2,
+    version: 3,
     upgrade: { oldest: 1, from: upgradeLibrary },
     decode: decodeLibrary,
     encode: ({

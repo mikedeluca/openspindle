@@ -1,5 +1,5 @@
 import { kitForSetup } from "@/domain/fixtures/catalog"
-import { stockBox, stocksTouch } from "./bed-conflicts"
+import { plateStockShape, stockShape, stocksTouch } from "./bed-conflicts"
 import type { BedPlate, StockBox } from "./bed-conflicts"
 import type { WorkAreaXY } from "./placement"
 import { createPlate } from "./plate"
@@ -19,7 +19,7 @@ export const MATERIAL_GAP = 10
  */
 export function besideStock(
   own: StockBox,
-  stock: Pick<Stock, "width" | "depth" | "height">,
+  stock: Pick<Stock, "width" | "depth" | "height" | "cutouts">,
   { workArea: [width, depth], workAreaOrigin: [x, y] }: WorkAreaXY,
   others: readonly StockBox[] = []
 ): Point3 | null {
@@ -38,13 +38,37 @@ export function besideStock(
       px + stock.width <= x + width &&
       py + stock.depth <= y + depth
     if (!inside) return false
-    const placed: StockBox = {
-      min: [px, py, z],
-      max: [px + stock.width, py + stock.depth, z + stock.height],
-    }
+    const placed = stockShape(stock, [px, py, z])
     return !boxes.some((box) => stocksTouch(placed, box))
   }
-  return places.find(free) ?? null
+  const outside = places.find(free)
+  if (outside) return outside
+  if (!boxes.some((box) => box.parts) && !stock.cutouts?.length) return null
+
+  // Try alignments inside cut-outs as well. Check each candidate lazily,
+  // rather than allocating the Cartesian product for the entire bed.
+  const xs = new Set<number>()
+  const ys = new Set<number>()
+  for (const box of boxes) {
+    for (const part of box.parts ?? [box]) {
+      xs.add(toMicrometre(part.max[0] + MATERIAL_GAP))
+      xs.add(toMicrometre(part.min[0] - MATERIAL_GAP - stock.width))
+      ys.add(toMicrometre(part.max[1] + MATERIAL_GAP))
+      ys.add(toMicrometre(part.min[1] - MATERIAL_GAP - stock.depth))
+    }
+  }
+  xs.add(x)
+  xs.add(x + width - stock.width)
+  ys.add(y)
+  ys.add(y + depth - stock.depth)
+  for (const px of xs) {
+    if (px < x || px + stock.width > x + width) continue
+    for (const py of ys) {
+      const candidate: Point3 = [px, py, z]
+      if (free(candidate)) return candidate
+    }
+  }
+  return null
 }
 
 /**
@@ -58,9 +82,9 @@ export function plateWithStockBeside(
   plates: readonly BedPlate[] = []
 ): Plate | null {
   const { stock } = plate.setup
-  const own = stockBox(plate)
+  const own = plateStockShape(plate)
   if (!stock || !own) return createPlate({ ...plate.setup })
-  const others = plates.map(stockBox).filter((box) => box !== null)
+  const others = plates.map(plateStockShape).filter((box) => box !== null)
   const anchor = besideStock(own, stock, kitForSetup(plate.setup), others)
   if (!anchor) return null
   return createPlate({

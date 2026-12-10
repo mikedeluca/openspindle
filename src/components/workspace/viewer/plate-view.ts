@@ -32,6 +32,7 @@ import {
   inFixtureFrame,
 } from "@/lib/three-assets"
 import type { Stock } from "@/domain/stock/stock"
+import { stockGeometry } from "./stock-geometry"
 import type {
   ViewerPinSet,
   ViewerPlate,
@@ -528,8 +529,8 @@ function stockObjects(
       "stock"
     )
   const sides = surface(body)
-  const geometry = new THREE.BoxGeometry(stock.width, stock.depth, stock.height)
-  // A box's faces are +X, −X, +Y, −Y, +Z and −Z: the stock's top is the fifth.
+  const geometry = stockGeometry(stock)
+  // Both box and cut-out geometry use the fifth material for the stock's top.
   const block = new THREE.Mesh(geometry, [
     sides,
     sides,

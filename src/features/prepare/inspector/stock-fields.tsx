@@ -22,6 +22,7 @@ import { STOCK_MATERIALS, UNSPECIFIED_STOCK_NAME } from "@/domain/stock/stock"
 import type { Stock } from "@/domain/stock/stock"
 import { openDialog } from "@/features/shell/dialogs"
 import { StockSwatch } from "../stock/stock-swatch"
+import { CutoutFields } from "../stock/cutout-fields"
 
 /** The stock's size, each at most the machine's work area along its axis. */
 const DIMENSIONS = [
@@ -189,6 +190,14 @@ export function StockFields({
               />
             </Field>
           ))}
+          <CutoutFields
+            key={stock.id}
+            stock={stock}
+            disabled={disabled}
+            onChange={(next) =>
+              onChange({ stock: next, stockSource: "assigned" })
+            }
+          />
         </FieldGroup>
       )}
     </FieldSet>

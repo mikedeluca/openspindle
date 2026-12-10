@@ -33,8 +33,9 @@ import { PROJECT_LIMITS } from "./step-nc"
  * Version 11: an operation can be suppressed, which an earlier version would run.
  * Version 13: the laser material library; earlier projects have none.
  * Version 14: a plate's PCB progress, the steps of making its board done; earlier plates have none.
+ * Version 15: stock can have through-cutouts.
  */
-export const PROJECT_SCHEMA_VERSION = 14
+export const PROJECT_SCHEMA_VERSION = 15
 
 /** The workspace fields a project stores exactly as the workspace holds them. */
 type WorkspaceData = Pick<

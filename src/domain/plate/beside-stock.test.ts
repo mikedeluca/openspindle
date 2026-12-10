@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import type { Stock } from "@/domain/stock/stock"
 import { createPlate, createPlateSetup } from "./plate"
 import { MATERIAL_GAP, besideStock, plateWithStockBeside } from "./beside-stock"
+import { stockShape } from "./bed-conflicts"
 
 const stock: Stock = {
   id: "stock-1",
@@ -140,4 +141,20 @@ describe("plateWithStockBeside", () => {
     const third = beside(first, [first, second])
     expect(third.setup.stockAnchor).not.toEqual(second.setup.stockAnchor)
   })
+})
+
+test("a notch allows another plate when outside placements are blocked", () => {
+  const shaped = {
+    ...stock,
+    width: 150,
+    depth: 100,
+    cutouts: [{ x: 30, y: 20, width: 120, depth: 80 }],
+  }
+  const area = {
+    workArea: [150, 130, 100],
+    workAreaOrigin: [0, 0] as [number, number],
+  }
+  expect(besideStock(stockShape(shaped, [0, 0, 0]), stock, area)).toEqual([
+    40, 30, 0,
+  ])
 })
