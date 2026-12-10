@@ -184,7 +184,7 @@ Forgets the paired pad and disconnects it.
 {
   "host": "192.168.162.10",
   "port": 7731,
-  "key": "c1d3b2fc038753a0374fbfd8adcfa12d"
+  "key": "00112233445566778899aabbccddeeff"
 }
 ```
 

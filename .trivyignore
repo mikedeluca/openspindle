@@ -1,0 +1,4 @@
+# Trivy exclusions for the Security workflow. Nothing is excluded so far. One accepted finding
+# takes two lines: its reason in a comment, then the advisory id alone on its line, for example:
+#   # accepted: the app never parses X
+#   CVE-2026-00001

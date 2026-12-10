@@ -120,6 +120,15 @@ On GitHub forks, enable Actions if the Actions tab prompts you to do so. A
 packaging run confirms artifact creation. Verify app launch and NC import with
 the simulator before using a new platform build with a machine.
 
+## Secret and dependency scanning
+
+NuVoxel's release signing key, and any other key or token, must never be committed. Two layers check for them, using the same configuration:
+
+- **Before each commit**, `pre-commit install` once per checkout installs the hooks in [.pre-commit-config.yaml](../.pre-commit-config.yaml): gitleaks, detect-secrets and a private-key check.
+- **On every pull request and push to `main`**, the Security workflow ([security.yml](../.github/workflows/security.yml)) runs gitleaks on the files and the new commits, and detect-secrets against [.secrets.baseline](../.secrets.baseline). Trivy also checks the npm dependencies for known high and critical vulnerabilities, along with secrets and workflow misconfiguration.
+
+A finding that turns out to be harmless, such as an example value in the docs, is accepted with its reason: in [.gitleaks.toml](../.gitleaks.toml)'s allowlist, by updating the baseline (`detect-secrets scan --baseline .secrets.baseline`, then `detect-secrets audit .secrets.baseline`), or in [.trivyignore](../.trivyignore). A real secret is revoked or rotated first, then removed.
+
 ## Updates
 
 Packaged apps update themselves from NuVoxel's GitHub releases ([updates.ts](../electron/main/updates.ts), with electron-updater) the way every NuVoxel device does ([nv-update](https://github.com/nuvoxel/nv-update)): they read the latest release's files at `https://github.com/nuvoxel/machine/releases/latest/download/`, never through the GitHub API, so the repository has to be public and there is no rate limit. When it builds the DMG and zip, or the Windows installer, electron-builder writes the feed, `latest-mac.yml` or `latest.yml`, beside them, and `app-update.yml`, which names the repository in [electron-builder.yml](../electron-builder.yml), into the app. `npm run package:mac` builds have no DMG or zip and so neither file: their apps cannot update and, like a dev run, say so under **Check for Updates…**.
