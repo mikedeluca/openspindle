@@ -3,6 +3,8 @@ import type { Operation } from "@/domain/operations/operation"
 import { kitForPlate } from "@/domain/fixtures/catalog"
 import { laserChange } from "@/domain/laser/laser-operation"
 import { reportsProbingMeasurements } from "@/domain/probing/strategies"
+import type { Plate } from "@/domain/plate/plate"
+import { measuredHeight } from "@/domain/probing/tasks/origin/result"
 import type {
   ContactsMeasurement,
   GridMeasurement,
@@ -283,4 +285,46 @@ export function runStages(
       }
     }
   }
+}
+
+/** The machine Z the probe numbered `probe` met the tool sensor at in the stage; null without one. */
+export function stageAtSensor(
+  stage: OperationStage,
+  probe: number
+): number | null {
+  const measured = stage.tools.filter((tool) => tool.tool === probe).at(-1)
+  return measured ? measured.machine[2] : null
+}
+
+/** A stock thickness a corner probing gave: measured, or not because the probe was not measured at the sensor in the job. */
+export type StageHeight =
+  | { readonly measured: true; readonly height: number }
+  | { readonly measured: false }
+
+/**
+ * The stock's thickness an outside corner stage measured from the top it touched at machine Z
+ * `top`, above what the plate's stock rests on (`measuredHeight`); unmeasured when the probe was
+ * not measured at the sensor in the same stage; null for another routine or operation, without a
+ * top, or on a machine that cannot place them.
+ */
+export function stageHeight(
+  stage: OperationStage,
+  plate: Plate,
+  routine: string,
+  top: number | null
+): StageHeight | null {
+  const { source } = stage.operation
+  if (source.kind !== "probing" || routine !== "outside-corner" || top === null)
+    return null
+  const atSensor = stageAtSensor(stage, source.probe)
+  if (atSensor === null) return { measured: false }
+  const height = measuredHeight(
+    // Stryker disable next-line OptionalChaining -- the only kit (Z1) always has probing
+    kitForPlate(plate).probing?.routineTop,
+    top,
+    atSensor,
+    plate.setup.stockAnchor[2]
+  )
+  // Stryker disable next-line ConditionalExpression -- the only kit (Z1) places every reading: never null here
+  return height === null ? null : { measured: true, height }
 }

@@ -20,7 +20,8 @@ import type { ProbeGrid, ProbeTouch } from "./preview"
 import type { ProbeProgram, ProbingSections } from "./probe"
 import type { GenericSpecs } from "./generic/specs"
 import type { GridSpecs } from "./tasks/grid/params"
-import type { OriginSpecs } from "./tasks/origin/params"
+import type { OriginSpecs, Probe3dCorner } from "./tasks/origin/params"
+import type { Vec2 } from "../geometry/frame"
 import type { OutlineSpecs } from "./tasks/outline/params"
 import type { TouchOffSpecs } from "./tasks/touch-off/params"
 
@@ -224,8 +225,23 @@ export interface MachineProbing {
   readonly specs: Partial<GenericSpecs>
   /** Its firmware's own cycles, preferred to the generic methods for the strategies they perform. */
   readonly cycles: readonly TaskMethod[]
+  /**
+   * The bed Z a 3D probing routine's top touch at machine Z `touched` stands at, from the machine Z
+   * its probe met the tool sensor at in the same job; absent where the machine cannot tell.
+   */
+  readonly routineTop?: (touched: number, atSensor: number) => number
   /** How its NC reads as probing in a program's sections. */
   readonly sections: ProbingSections
+  /**
+   * Where its firmware's Outside corner comes down beside the stock's two sides, bed X and Y, from
+   * where it starts and its distances in X and Y: first the X side's, then the Y side's. Without
+   * it, nothing checks where the probe comes down.
+   */
+  readonly cornerDescents?: (
+    start: Vec2,
+    corner: Probe3dCorner,
+    distance: Vec2
+  ) => readonly [Vec2, Vec2]
   /** Where any NC file probes, as the machine's firmware reads it: previews. */
   readonly readers: {
     grids: (program: GCodeProgram) => ProbeGrid<"probe" | "machine">[]

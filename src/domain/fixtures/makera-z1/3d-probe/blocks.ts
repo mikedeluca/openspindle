@@ -57,6 +57,23 @@ export function distanceSigns({ corner }: { corner?: Probe3dCorner }): Vec2 {
   return [inX, -inY]
 }
 
+/**
+ * Where the firmware's Outside corner comes down beside each side (ATCHandler's M480.1–4, as
+ * `Z1Firmware.originRoutine` runs it): out from its start by X's distance, then back over the
+ * start and out by Y's.
+ */
+export function cornerDescents(
+  [x, y]: Vec2,
+  corner: Probe3dCorner,
+  [distanceX, distanceY]: Vec2
+): readonly [Vec2, Vec2] {
+  const [signX, signY] = distanceSigns({ corner })
+  return [
+    [x - signX * distanceX, y],
+    [x, y + signY * distanceY],
+  ]
+}
+
 type Words = readonly Pick<NcWord, "letter" | "value">[]
 
 /**

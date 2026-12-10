@@ -47,6 +47,8 @@ import {
 import type { FixturePatch } from "../plate/plate-fixtures"
 import { moveSetupItem } from "../plate/setup-items"
 import { withProbingOnStock } from "../probing/follow-stock"
+import { withProbedStock } from "../plate/probed-stock"
+import type { Probe3dCorner } from "../probing/tasks/origin/params"
 import type { SetupItemRef } from "../plate/setup-items"
 import { plateAnchors } from "../plate/bed-setup"
 import type { BedSetupAnchors } from "../plate/bed-setup"
@@ -181,6 +183,16 @@ export type WorkspaceCommand =
       readonly type: "plate.moveItem"
       readonly item: SetupItemRef
       readonly delta: Point3
+    } & PlateTarget)
+  /**
+   * Places the stock where a 3D probing routine found its corner, at bed X and Y `at`, with the
+   * design on it, and as tall as it measured when it did (`withProbedStock`).
+   */
+  | ({
+      readonly type: "plate.probedStock"
+      readonly corner: Probe3dCorner
+      readonly at: readonly [number, number]
+      readonly height: number | null
     } & PlateTarget)
   | ({
       readonly type: "plate.dismissNotice"
@@ -597,6 +609,10 @@ function commandResult(
     case "plate.moveItem":
       return updateSetup(state, command.plateId, (setup) =>
         moveSetupItem(setup, command.item, command.delta)
+      )
+    case "plate.probedStock":
+      return updateSetup(state, command.plateId, (setup) =>
+        withProbedStock(setup, command.corner, command.at, command.height)
       )
     case "fixture.add":
       return updateSetup(state, command.plateId, (setup) =>

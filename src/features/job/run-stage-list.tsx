@@ -84,7 +84,7 @@ import { SaveAsAnchor } from "./save-as-anchor"
 import { inspectionReport } from "./inspection-report"
 import type { RunChecklist } from "./run-checklist"
 import { useReadAnchorsFix } from "@/features/prepare/quick-fix"
-import { changesTo, runStages, skippedStage } from "./run-stages"
+import { changesTo, runStages, skippedStage, stageHeight } from "./run-stages"
 import type { OperationStage, StageStatus } from "./run-stages"
 import { StageCard } from "./stage-card"
 import { ToolChangePrompt } from "./tool-change-prompt"
@@ -385,13 +385,15 @@ function probe3dFacts(
   params: OriginParams,
   ball: number,
   { contacts }: ContactsMeasurement,
-  status: StageStatus
+  stage: OperationStage,
+  plate: Plate
 ): {
   description: ReactNode
   facts: Fact[]
   found: readonly [number, number] | null
 } {
   const result = originResult(params, ball, contacts)
+  const { status } = stage
   const found = status === "done" ? foundPosition(result) : null
   const set = (["X", "Y"] as const).flatMap((axis, index) => {
     const value = result.origin[index]
@@ -400,6 +402,18 @@ function probe3dFacts(
   const facts: Fact[] = []
   if (result.top !== null)
     facts.push({ label: "Top", value: <Height z={result.top} /> })
+  const stockHeight = stageHeight(stage, plate, params.routine, result.top)
+  if (stockHeight?.measured)
+    facts.push({
+      label: "Measured thickness",
+      value: `${mm(stockHeight.height)} mm`,
+    })
+  if (stockHeight?.measured === false)
+    facts.push({
+      label: "Measured thickness",
+      value:
+        "None: no reading of the probe at the tool sensor in this operation",
+    })
   const size = result.size.filter((value) => value !== null)
   if (size.length)
     facts.push({
@@ -480,7 +494,13 @@ function operationResults(
       (item) => item.operationId === operation.id
     )
     if (feature?.status === "complete") {
-      const probed = probe3dFacts(source.params, ball, contacts, status)
+      const probed = probe3dFacts(
+        source.params,
+        ball,
+        contacts,
+        stage,
+        subject.plate
+      )
       if (source.diameterCalibration) {
         found = null
         facts.push(...probed.facts.filter((fact) => fact.label !== "Boss"))

@@ -37,19 +37,21 @@ import {
 import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
 import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
+import { cornerDescents } from "./3d-probe/blocks"
 import { Z_PROBE } from "./strategies/z-probe"
 import { ROTARY_Z } from "./strategies/rotary-z"
+import {
+  probe3dBedZ,
+  SETTER_CUTOUT_RADIUS,
+  SETTER_TOP,
+  SETTER_FROM_ANCHOR,
+} from "./tool-setter"
 import { Z1TopClamp } from "./top-clamp"
 import { Z1_PROBING_SECTIONS } from "./wired-probe/blocks"
 import { g32Grids } from "./wired-probe/grid"
 import { touchPoints } from "./wired-probe/touch-off"
 import { CLEARANCE_Z } from "./wired-probe/travel"
 import { Z1Bed, Z1_SCREW_HEADS } from "./z1-bed"
-import {
-  SETTER_CUTOUT_RADIUS,
-  SETTER_TOP,
-  SETTER_FROM_ANCHOR,
-} from "./tool-setter"
 import { boundedDiameterNc } from "./bounded-diameter"
 import { boundedPointZNc, boundedZNc, zProbeMeasurementNc } from "./bounded-z"
 import { boundedMoveNc } from "./bounded-move"
@@ -155,7 +157,9 @@ export class MakeraZ1 extends FixtureKit {
     nc: Z1_PROBING_NC,
     specs: Z1_GENERIC_SPECS,
     cycles: [HEIGHT_MAP, ROTARY_Z, Z_PROBE, ROUTINES],
+    routineTop: probe3dBedZ,
     sections: Z1_PROBING_SECTIONS,
+    cornerDescents,
     readers: { grids: g32Grids, touches: touchPoints },
   }
   readonly firmware = new Z1Firmware()

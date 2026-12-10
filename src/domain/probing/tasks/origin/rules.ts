@@ -22,11 +22,14 @@ import { methodSpecs } from "../../strategies"
  * the plate's machine does not support, or parameters or an anchored start that do not resolve
  * (the compiler reports those).
  */
-function probingStart({
+export function probingStart({
   operation,
   plate,
   kit,
-}: OperationRuleSubject): ProbeStart | null {
+}: Pick<
+  OperationRuleSubject,
+  "operation" | "plate" | "kit"
+>): ProbeStart | null {
   const { source } = operation
   if (source.kind !== "probing" || source.task !== "origin") return null
   const specs = methodSpecs(source, kit.probing, plate)
