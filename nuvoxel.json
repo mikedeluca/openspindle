@@ -1,0 +1,17 @@
+{
+  "$schema": "https://nuvoxel.com/schemas/build.v1.json",
+  "schema": 1,
+  "name": "NuVoxel machine app",
+  "summary": "The desktop app that orchestrates workshop machines, starting with the Makera Z1. Built on the open-source OpenSpindle and Spinnvill projects.",
+  "license": "MIT",
+  "status": "In development",
+  "tags": ["cnc", "desktop app"],
+  "machines": ["Makera Z1"],
+  "models": [
+    "scripts/models/makera-z1-low-profile-vise.step",
+    "scripts/models/makera-z1-low-profile-vise-jaw.step",
+    "scripts/models/makera-z1-vacuum-bed.step",
+    "scripts/models/makera-z1-vacuum-bed-mdf.step"
+  ],
+  "youtube": { "channel": "https://www.youtube.com/@nuvoxel", "videos": [] }
+}
