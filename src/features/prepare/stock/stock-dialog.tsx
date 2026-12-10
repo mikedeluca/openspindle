@@ -146,7 +146,7 @@ export function StockDialog({
   const chosen = stocks.find((stock) => stock.id === chosenId)
   const editStock = (next: Stock) => {
     const command: WorkspaceCommand =
-      chosen?.id === current?.id && current
+      next.id === current?.id
         ? {
             type: "plate.setup",
             plateId,
@@ -161,7 +161,7 @@ export function StockDialog({
     const result = workspace.dispatch(command)
     if (!result.ok) toast.error(result.error)
   }
-  const edited = chosen?.id === current?.id ? current : chosen
+  const edited = !chosen || chosen.id === current?.id ? current : chosen
   const use = () => {
     if (!chosen) return
     const commands: WorkspaceCommand[] = [

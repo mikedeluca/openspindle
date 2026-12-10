@@ -42,6 +42,7 @@ export const StockSchema = z
   })
   .superRefine((stock, context) => {
     const cuts = stock.cutouts ?? []
+    if (!cuts.length || cuts.length > STOCK_CUTOUT_LIMIT) return
     for (const [index, cut] of cuts.entries()) {
       if (cut.x + cut.width > stock.width || cut.y + cut.depth > stock.depth) {
         context.addIssue({

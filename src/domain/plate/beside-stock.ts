@@ -31,24 +31,6 @@ export function besideStock(
     [toMicrometre(box.min[0] - MATERIAL_GAP - stock.width), box.min[1], z],
     [box.min[0], toMicrometre(box.min[1] - MATERIAL_GAP - stock.depth), z],
   ])
-  // Keep the familiar outside placements first. For shaped stock also try
-  // alignments against the real material edges, including inside notches.
-  if (boxes.some((box) => box.parts) || stock.cutouts?.length) {
-    const parts = boxes.flatMap((box) => box.parts ?? [box])
-    const xs = new Set([x, x + width - stock.width])
-    const ys = new Set([y, y + depth - stock.depth])
-    for (const part of parts) {
-      xs.add(part.max[0] + MATERIAL_GAP)
-      xs.add(part.min[0] - MATERIAL_GAP - stock.width)
-      ys.add(part.max[1] + MATERIAL_GAP)
-      ys.add(part.min[1] - MATERIAL_GAP - stock.depth)
-    }
-    for (const px of xs) {
-      for (const py of ys) {
-        places.push([toMicrometre(px), toMicrometre(py), z])
-      }
-    }
-  }
   const free = ([px, py]: Point3) => {
     const inside =
       px >= x &&
@@ -59,7 +41,34 @@ export function besideStock(
     const placed = stockShape(stock, [px, py, z])
     return !boxes.some((box) => stocksTouch(placed, box))
   }
-  return places.find(free) ?? null
+  const outside = places.find(free)
+  if (outside) return outside
+  if (!boxes.some((box) => box.parts) && !stock.cutouts?.length) return null
+
+  // Try alignments inside cut-outs as well. Check each candidate lazily,
+  // rather than allocating the Cartesian product for the entire bed.
+  const xs = new Set<number>()
+  const ys = new Set<number>()
+  for (const box of boxes) {
+    for (const part of box.parts ?? [box]) {
+      xs.add(toMicrometre(part.max[0] + MATERIAL_GAP))
+      xs.add(toMicrometre(part.min[0] - MATERIAL_GAP - stock.width))
+      ys.add(toMicrometre(part.max[1] + MATERIAL_GAP))
+      ys.add(toMicrometre(part.min[1] - MATERIAL_GAP - stock.depth))
+    }
+  }
+  xs.add(x)
+  xs.add(x + width - stock.width)
+  ys.add(y)
+  ys.add(y + depth - stock.depth)
+  for (const px of xs) {
+    if (px < x || px + stock.width > x + width) continue
+    for (const py of ys) {
+      const candidate: Point3 = [px, py, z]
+      if (free(candidate)) return candidate
+    }
+  }
+  return null
 }
 
 /**

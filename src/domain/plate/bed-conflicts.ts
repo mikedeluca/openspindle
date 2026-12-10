@@ -58,13 +58,16 @@ export function plateStockShape(plate: BedPlate): StockBox | null {
  * as touching, on every axis.
  */
 export function stocksTouch(a: StockBox, b: StockBox): boolean {
+  if (!boxesTouch(a, b)) return false
+  if (!a.parts && !b.parts) return true
   return (a.parts ?? [a]).some((left) =>
-    (b.parts ?? [b]).some((right) =>
-      ([0, 1, 2] as const).every(
-        (axis) =>
-          left.min[axis] <= right.max[axis] && right.min[axis] <= left.max[axis]
-      )
-    )
+    (b.parts ?? [b]).some((right) => boxesTouch(left, right))
+  )
+}
+
+function boxesTouch(a: Bounds, b: Bounds): boolean {
+  return ([0, 1, 2] as const).every(
+    (axis) => a.min[axis] <= b.max[axis] && b.min[axis] <= a.max[axis]
   )
 }
 

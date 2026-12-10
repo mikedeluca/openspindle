@@ -185,15 +185,25 @@ function readPayload(
     )
   // Rule settings move to different paths, and probing operations take their current shape:
   // read the converted fields optimistically there.
-  const { payload: current, savedNames } =
-    schemaVersion < PROJECT_SCHEMA_VERSION
-      ? withUpgradedPlates(
-          currentPayload(payload as Record<string, unknown>),
-          firstUpgrade(schemaVersion)
-        )
-      : { payload, savedNames: new Map<string, string>() }
+  // Format 11 already has the current plate and operation layout. Its
+  // rectangular stocks need no migration other than the version number.
+  let current = payload
+  let savedNames: ReadonlyMap<string, string> = new Map()
+  if (schemaVersion < 11) {
+    const upgraded = withUpgradedPlates(
+      currentPayload(payload as Record<string, unknown>),
+      firstUpgrade(schemaVersion)
+    )
+    current = upgraded.payload
+    savedNames = upgraded.savedNames
+  } else if (schemaVersion === 11) {
+    current = {
+      ...(payload as Record<string, unknown>),
+      schemaVersion: PROJECT_SCHEMA_VERSION,
+    }
+  }
   const schema =
-    schemaVersion < PROJECT_SCHEMA_VERSION
+    schemaVersion < 11
       ? z.preprocess((value) => {
           const { plugins: _plugins, ...data } = value as Record<
             string,
@@ -213,7 +223,7 @@ function readPayload(
       leftOut: read.leftOut
         .filter((path) => {
           if (
-            schemaVersion === PROJECT_SCHEMA_VERSION ||
+            schemaVersion >= 11 ||
             path[0] !== "plates" ||
             typeof path[1] !== "number"
           )
