@@ -51,6 +51,7 @@ import type { ModelMeshes } from "./viewer-assets"
 import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js"
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js"
 import { SeeThroughLineMaterial } from "./see-through-line"
+import { applyViewLock } from "./view-lock"
 import { ViewerStage } from "./viewer-stage"
 
 /**
@@ -90,6 +91,8 @@ export type ViewerPresentation = {
   machineOrigin?: MachineOrigin | null
   /** The tool the machine reports in its spindle, on one plate's bed (the simulator's camera). */
   liveTool?: LiveTool | null
+  /** The view holds its angle: drags do not orbit it (`applyViewLock`). */
+  viewLocked?: boolean
 }
 
 /** A tool number and its tip, in that plate's bed coordinates. */
@@ -214,6 +217,8 @@ export class BedScene {
   private previewBounds: ViewerBounds | null = null
   private previewStrokes: readonly PreviewStroke[] | undefined
   private previewLines: LineSegments2[] = []
+  /** Every plate on one bed, at its own coordinates, instead of one bed each. */
+  private sharedBed = false
   /** The frame of playback the selected plate is drawn at; null for its whole program. */
   private playback: PlaybackFrame | null = null
   private presentation: ViewerPresentation = {
@@ -437,7 +442,7 @@ export class BedScene {
       next.length !== previous.length ||
       next.some((plate, index) => previous[index]?.id !== plate.id)
     this.plates = next
-    this.layout = layoutPlates(next, this.emptyBed)
+    this.layout = layoutPlates(next, this.emptyBed, this.sharedBed)
     this.emptyGrid.visible = next.length === 0
     this.stage.canvas.removeAttribute("title")
     const ids = new Set(next.map((plate) => plate.id))
@@ -466,6 +471,21 @@ export class BedScene {
     this.stage.invalidate()
   }
 
+  /**
+   * Draws each plate on its own bed (the default), or every plate on the machine's one bed at
+   * its own coordinates (`layoutPlates`), where the plates' stocks are where they really are.
+   */
+  setSharedBed(shared: boolean) {
+    this.sharedBed = shared
+    this.layout = layoutPlates(this.plates, this.emptyBed, shared)
+    for (const placement of this.layout.placements) {
+      const plate = this.plates[placement.index]
+      this.views.get(plate.id)?.update(plate, placement)
+    }
+    this.arranger?.platesChanged()
+    this.stage.invalidate()
+  }
+
   /** The selected setup item, move mode and its options. */
   arrange(view: ArrangeView) {
     this.arranger?.set(view)
@@ -487,6 +507,7 @@ export class BedScene {
     let changed = false
     for (const [id, view] of this.views)
       if (view.present(this.platePresentation(id))) changed = true
+    applyViewLock(this.controls, presentation.viewLocked)
     // The points moves snap to follow the fixtures shown.
     if (presentation.hiddenFixtures !== previous.hiddenFixtures)
       this.arranger?.platesChanged()

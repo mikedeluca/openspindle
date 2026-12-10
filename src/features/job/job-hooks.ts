@@ -58,6 +58,7 @@ import {
   lastRunOnVacuumBed,
   recordHoldDownRun,
 } from "./hold-down-state"
+import { useStockConflict } from "./use-stock-conflict"
 import type { RunChecklist } from "./run-checklist"
 import { openDialog } from "@/features/shell/dialogs"
 import { zJobIssue, zJobSignature } from "./z-probe-job"
@@ -76,6 +77,7 @@ export function useRunChecklist(
   const snapshot = useMachineSnapshot()
   const diagnostics = usePlateDiagnostics(plate)
   const designRules = usePlateDesignRuleCheck(plate)
+  const stockConflict = useStockConflict(plate)
   const device = snapshot.connection.device
   const connectedDeviceId = device ? machineId(device) : null
   const anchors = snapshot.anchors.value
@@ -108,6 +110,7 @@ export function useRunChecklist(
     designRules,
     snapshot,
     check,
+    stockConflict,
     holdDownConfirmed: !!plate && confirmed === plate.id,
     lastRunOnVacuumBed:
       connectedDeviceId !== null && lastRuns.get(connectedDeviceId) === true,
