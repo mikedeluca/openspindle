@@ -224,6 +224,11 @@ export interface MachineProbing {
   readonly specs: Partial<GenericSpecs>
   /** Its firmware's own cycles, preferred to the generic methods for the strategies they perform. */
   readonly cycles: readonly TaskMethod[]
+  /**
+   * The bed Z a 3D probing routine's top touch at machine Z `touched` stands at, from the machine Z
+   * its probe met the tool sensor at in the same job; absent where the machine cannot tell.
+   */
+  readonly routineTop?: (touched: number, atSensor: number) => number
   /** How its NC reads as probing in a program's sections. */
   readonly sections: ProbingSections
   /** Where any NC file probes, as the machine's firmware reads it: previews. */

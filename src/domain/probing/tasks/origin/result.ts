@@ -69,6 +69,22 @@ export function originResult(
 }
 
 /**
+ * The stock's height a routine measured, above `rest`, the bed Z the stock rests on: from the top
+ * it touched at machine Z `top` and the machine Z its probe met the tool sensor at in the same
+ * job, as the machine places them on its bed (`routineTop`). Null without either reading, or on
+ * a machine that cannot place them.
+ */
+export function measuredHeight(
+  routineTop: ((touched: number, atSensor: number) => number) | undefined,
+  top: number | null,
+  atSensor: number | null,
+  rest: number
+): number | null {
+  if (!routineTop || top === null || atSensor === null) return null
+  return routineTop(top, atSensor) - rest
+}
+
+/**
  * The machine X and Y a routine found, to keep as an anchor there: null unless it reported every
  * contact and set both work X0 and Y0.
  */

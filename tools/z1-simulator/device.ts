@@ -2,7 +2,10 @@ import {
   Z1_DEFAULT_LIMITS,
   readZ1MotionLimits,
 } from "../../src/domain/fixtures/makera-z1/motion.ts"
-import { SETTER_RADIUS } from "../../src/domain/fixtures/makera-z1/tool-setter.ts"
+import {
+  SETTER_RADIUS,
+  toolMeetsZ,
+} from "../../src/domain/fixtures/makera-z1/tool-setter.ts"
 import type { MachineLimits } from "../../src/domain/motion/limits.ts"
 import {
   z1WorkBounds,
@@ -1685,6 +1688,11 @@ export class SimulatedZ1 {
   private surfaceAt(x: number, y: number): number {
     const [sx, sy] = this.sensor
     if (Math.hypot(x - sx, y - sy) <= SETTER_RADIUS) return sensorZ(this.tool)
+    return toolMeetsZ(this.tool, this.bedSurfaceAt(x, y), sensorZ(this.tool))
+  }
+
+  /** Where the wired probe meets the stock or what carries it at machine X Y. */
+  private bedSurfaceAt(x: number, y: number): number {
     const { bed } = this
     if (!bed) return DEFAULT_SURFACE_Z
     const { stock } = bed

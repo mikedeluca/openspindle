@@ -5,6 +5,7 @@ import { useMachineOriginSync } from "@/app/workspace/use-machine-origin-sync"
 import { SectionErrorPlacement } from "@/features/error-report/error-fallback"
 import { JobIndicator } from "@/features/job/job-indicator"
 import { usePcbProgressSync } from "@/features/pcb/tab/use-pcb-progress-sync"
+import { ProbedStockPlacer } from "@/features/job/use-probed-stock"
 import { FileDropZone } from "@/features/shell/file-drop-zone"
 import { WorkspaceTabs } from "@/features/shell/workspace-tabs"
 import { ProjectWindowTitle } from "@/features/project/project-window-title"
@@ -30,6 +31,7 @@ function WorkspaceLayout() {
   const guideOpen = isGuideDialog(useOpenDialog())
   return (
     <FileDropZone>
+      <ProbedStockPlacer />
       <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
         {/* Doubles as the desktop title bar: it drags the window and clears the traffic lights. */}
         <header className="grid shrink-0 grid-cols-[minmax(135px,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 border-b ps-[env(titlebar-area-x,--spacing(3))] pe-3 [app-region:drag] *:[app-region:no-drag]">
