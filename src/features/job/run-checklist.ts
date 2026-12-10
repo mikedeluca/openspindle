@@ -105,6 +105,11 @@ export type RunContext = {
   readonly holdDownConfirmed: boolean
   /** The last job this window ran on the connected device was on a vacuum bed. */
   readonly lastRunOnVacuumBed: boolean
+  /**
+   * The plate whose stock touches this plate's, as the Plates list names it: two plates on one
+   * bed cannot overlap. Null when the plate is clear of the others.
+   */
+  readonly stockConflict: string | null
 }
 
 /** One row of the Run checklist: a named condition of Run, as it shows for the context. */
@@ -245,6 +250,23 @@ export const deviceConnected: RunCheckRow = {
       kind: "device",
       label: "Connect",
     })
+  },
+}
+
+/**
+ * Two plates on one bed may hold different work, but their stock cannot meet: the machine
+ * would cut one into the other.
+ */
+export const platesClear: RunCheckRow = {
+  id: "plates-clear",
+  label: "Plates clear of each other",
+  show: ({ plate, stockConflict }) => {
+    if (!plate) return pending("Waits for a plate.")
+    if (!stockConflict) return pass()
+    return fail(
+      `Its stock touches ${stockConflict}'s; separate them on the bed.`,
+      OPEN_PREPARE
+    )
   },
 }
 
@@ -480,6 +502,7 @@ export const RUN_CHECKLIST: readonly RunCheckRow[] = [
   deviceConnected,
   plateCompiles,
   operationsChosen,
+  platesClear,
   toolsAssigned,
   operationsCurrent,
   designRulesMet,
