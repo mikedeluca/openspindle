@@ -439,6 +439,10 @@ function cellLooks(
   const coloured = new Uint8Array(cells)
   const faint = new Uint8Array(cells)
   const matrices = photos.map((photo) => bedToPhoto(camera, photo))
+  // The shade was calibrated on the whole sensor. A wide stream crops its height.
+  const verticalShares = photos.map((photo) =>
+    Math.min(1, camera.aspect / (photo.width / photo.height))
+  )
   for (let cell = 0; cell < cells; cell++) {
     const picture = pictures.at(mosaic.photo[cell])
     if (mosaic.photo[cell] < 0 || !picture) continue
@@ -462,11 +466,19 @@ function cellLooks(
     faint[cell] = saturation > FAINT ? 1 : 0
     above[cell] =
       logLuminance(red, green, blue) -
-      bareBed(shade, u / picture.width - 0.5, v / picture.height - 0.5)
+      bareBed(
+        shade,
+        u / picture.width - 0.5,
+        (v / picture.height - 0.5) * verticalShares[mosaic.photo[cell]]
+      )
   }
   const levels = pictures.map((picture, index) => {
+    // A wide crop can hide the calibrated wall entirely. Estimate the exposure
+    // from the darker, neutral cells after removing the calibrated shading.
     const expected =
-      wallLevel(shade, picture) + stopLevel(camera, shade, photos[index])
+      verticalShares[index] < 1
+        ? croppedLevel(mosaic, index, above, burnt, faint)
+        : wallLevel(shade, picture) + stopLevel(camera, shade, photos[index])
     const near: number[] = []
     for (let cell = 0; cell < cells; cell++) {
       const bare =
@@ -486,6 +498,23 @@ function cellLooks(
     object[cell] = brighter || burnt[cell] || coloured[cell] ? 1 : 0
   }
   return { object, coloured, faint }
+}
+
+/** A low quartile of neutral, unclipped cells estimates the bare bed when the wall is cropped. */
+function croppedLevel(
+  mosaic: BedMosaic,
+  photo: number,
+  above: Float32Array,
+  burnt: Uint8Array,
+  faint: Uint8Array
+) {
+  const neutral: number[] = []
+  for (let cell = 0; cell < above.length; cell++) {
+    if (mosaic.photo[cell] === photo && !burnt[cell] && !faint[cell])
+      neutral.push(above[cell])
+  }
+  const sorted = Float64Array.from(neutral).sort()
+  return sorted[Math.floor(sorted.length / 4)] ?? 0
 }
 
 /** The pixel a continuous coordinate falls in, among `count`. */

@@ -115,10 +115,33 @@ export type BedMosaic = {
   readonly photo: Int16Array
   /** Per cell, row by row: the pixel it shows in that photo, X then Y. */
   readonly pixel: Float32Array
+  /** Geometry used to blend all views for display, independently of object detection. */
+  readonly projection?: {
+    readonly camera: MachineCamera
+    readonly photos: readonly BedPhoto[]
+    readonly area: BedArea
+    readonly cell: number
+    readonly z: number
+  }
 }
 
 /** The rectangle of the bed's plane a mosaic covers, from its lowest to its highest corner. */
 export type BedArea = { readonly min: PlanePoint; readonly max: PlanePoint }
+
+/** A known stock top, within its footprint in bed coordinates. */
+export type BedSurface = { readonly area: BedArea; readonly z: number }
+
+/** The selected stock's top, including the height of what supports it. */
+export function stockSurface(
+  stock: { width: number; depth: number; height: number } | null,
+  [x, y, z]: Point3
+): BedSurface | null {
+  if (!stock) return null
+  return {
+    area: { min: [x, y], max: [x + stock.width, y + stock.depth] },
+    z: z + stock.height,
+  }
+}
 
 /**
  * Where the photos show a bed point best: in the photo where it is nearest the picture's
@@ -170,6 +193,7 @@ export function bedMosaic(
   return {
     columns,
     rows,
+    projection: { camera, photos, area, cell, z },
     photo: Int16Array.from(samples, (sample) => sample?.photo ?? -1),
     pixel: Float32Array.from(
       samples.flatMap((sample) => sample?.pixel ?? [0, 0])
@@ -197,12 +221,16 @@ export type PhotoPixels = {
 
 /**
  * The picture a mosaic makes of decoded photos, row by row from the top, four bytes a cell: each
- * cell takes the pixel its sample falls in, and a cell no photo shows stays transparent.
+ * cell blends the photos that see it, and a cell no photo shows stays transparent.
+ * Explicit sample maps without projection geometry keep their original nearest-pixel behaviour.
  */
 export function mosaicPixels(
   mosaic: BedMosaic,
-  pictures: readonly PhotoPixels[]
+  pictures: readonly PhotoPixels[],
+  surface: BedSurface | null = null
 ): Uint8ClampedArray {
+  if (mosaic.projection)
+    return blendPixels(mosaic, mosaic.projection, pictures, surface)
   const out = new Uint8ClampedArray(mosaic.columns * mosaic.rows * 4)
   mosaic.photo.forEach((photo, cell) => {
     const picture = pictures.at(photo)
@@ -213,6 +241,76 @@ export function mosaicPixels(
     out.set(picture.data.subarray(from, from + 3), cell * 4)
     out[cell * 4 + 3] = 255
   })
+  return out
+}
+
+/** A clipped channel cannot reliably tell the colour (as in bedObjects). */
+const BURNT = 250
+
+/** Weighted RGB sums and their total weight. */
+type ColourSum = [number, number, number, number]
+
+/** Blend at one physical point, preferring unclipped samples when any are available. */
+function blendCell(
+  matrices: readonly Matrix3[],
+  photos: readonly BedPhoto[],
+  pictures: readonly PhotoPixels[],
+  point: PlanePoint,
+  out: Uint8ClampedArray,
+  at: number
+) {
+  const clear: ColourSum = [0, 0, 0, 0]
+  const burnt: ColourSum = [0, 0, 0, 0]
+  for (const [index, matrix] of matrices.entries()) {
+    const picture = pictures.at(index)
+    const pixel = mapPoint(matrix, point)
+    if (!picture || !pixel) continue
+    const { edge } = fromCentre(photos[index], pixel)
+    if (edge > 1) continue
+    const column = within(pixel[0], picture.width)
+    const row = within(pixel[1], picture.height)
+    const from = (row * picture.width + column) * 4
+    const [red, green, blue] = picture.data.subarray(from, from + 3)
+    const sum = Math.max(red, green, blue) > BURNT ? burnt : clear
+    // A sample exactly on the edge is still usable if no other photo sees the point.
+    const weight = Math.max(1 - edge, Number.EPSILON)
+    sum[0] += red * weight
+    sum[1] += green * weight
+    sum[2] += blue * weight
+    sum[3] += weight
+  }
+  const sum = clear[3] > 0 ? clear : burnt
+  if (sum[3] === 0) return
+  out[at] = sum[0] / sum[3]
+  out[at + 1] = sum[1] / sum[3]
+  out[at + 2] = sum[2] / sum[3]
+  out[at + 3] = 255
+}
+
+/** Only points within the selected stock's footprint are projected onto its top. */
+function onSurface([x, y]: PlanePoint, { min, max }: BedArea) {
+  return x >= min[0] && x <= max[0] && y >= min[1] && y <= max[1]
+}
+
+function blendPixels(
+  mosaic: BedMosaic,
+  { camera, photos, area, cell, z }: NonNullable<BedMosaic["projection"]>,
+  pictures: readonly PhotoPixels[],
+  surface: BedSurface | null
+) {
+  const bed = photos.map((photo) => bedToPhoto(camera, photo, z))
+  const top = surface
+    ? photos.map((photo) => bedToPhoto(camera, photo, surface.z))
+    : bed
+  const out = new Uint8ClampedArray(mosaic.columns * mosaic.rows * 4)
+  for (let index = 0; index < mosaic.columns * mosaic.rows; index++) {
+    const point: PlanePoint = [
+      area.min[0] + ((index % mosaic.columns) + 0.5) * cell,
+      area.max[1] - (Math.floor(index / mosaic.columns) + 0.5) * cell,
+    ]
+    const matrices = surface && onSurface(point, surface.area) ? top : bed
+    blendCell(matrices, photos, pictures, point, out, index * 4)
+  }
   return out
 }
 

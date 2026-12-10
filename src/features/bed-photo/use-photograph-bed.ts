@@ -7,6 +7,7 @@ import {
   jogToward,
   mosaicPixels,
   shootingOrder,
+  stockSurface,
 } from "@/domain/fixtures/bed-photo"
 import { bedObjects, fixtureFootprints } from "@/domain/fixtures/bed-objects"
 import type {
@@ -180,7 +181,11 @@ export function usePhotographBed() {
           area,
           columns: mosaic.columns,
           rows: mosaic.rows,
-          pixels: mosaicPixels(mosaic, pictures),
+          pixels: mosaicPixels(
+            mosaic,
+            pictures,
+            stockSurface(plate.setup.stock, plate.setup.stockAnchor)
+          ),
         },
         {
           deviceId: plate.setup.deviceId,
