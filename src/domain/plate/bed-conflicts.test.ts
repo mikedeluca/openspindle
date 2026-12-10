@@ -98,3 +98,35 @@ describe("touchingStocks", () => {
     expect(touchingStocks(plates[0], plates)).toEqual([])
   })
 })
+
+test("a plate in a notch is clear but touching its edge is a conflict", () => {
+  const shaped: Stock = {
+    id: "l",
+    name: "L",
+    material: "Metal",
+    width: 150,
+    depth: 100,
+    height: 5,
+    color: "#888888",
+    cutouts: [{ x: 30, y: 20, width: 120, depth: 80 }],
+  }
+  const brass: Stock = {
+    ...shaped,
+    id: "brass",
+    width: 100,
+    depth: 100,
+    height: 3,
+    cutouts: undefined,
+  }
+  const aluminium = plate("a", "L", [0, 0, 0], shaped)
+  const clear = plate("b", "Brass", [40, 30, 0], brass)
+  const touching = plate("b", "Brass", [30, 30, 0], brass)
+  expect(stockBox(aluminium)).toEqual({
+    min: [0, 0, 0],
+    max: [150, 100, 5],
+  })
+  expect(touchingStocks(aluminium, [aluminium, clear])).toEqual([])
+  expect(touchingStocks(clear, [aluminium, clear])).toEqual([])
+  expect(touchingStocks(aluminium, [aluminium, touching])).toEqual(["Brass"])
+  expect(touchingStocks(touching, [aluminium, touching])).toEqual(["L"])
+})
