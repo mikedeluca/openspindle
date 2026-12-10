@@ -1,5 +1,6 @@
 import { useRef } from "react"
 import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import {
   usePlateIndex,
@@ -23,6 +24,7 @@ import {
   WorkOriginFields,
 } from "./setup-fields"
 import { StockFields } from "./stock-fields"
+import { useAddMaterial } from "./use-add-material"
 
 /**
  * Read device for a plate's work origin: reads the connected device's anchors, as Read anchors
@@ -70,11 +72,17 @@ function useSetupChange(plateId: string) {
 /** The plate's stock and where it sits on the bed. */
 export function PlateStockPanel({ plate }: { plate: Plate }) {
   const onChange = useSetupChange(plate.id)
+  const addMaterial = useAddMaterial(plate)
   const props = { setup: plate.setup, onChange }
   return (
     <FieldGroup className="p-4" aria-label="Stock">
       <StockFields plateId={plate.id} {...props} />
       <StockPlacementFields {...props} />
+      {plate.setup.stock && (
+        <Button variant="outline" className="w-full" onClick={addMaterial}>
+          Add material on the bed
+        </Button>
+      )}
     </FieldGroup>
   )
 }
