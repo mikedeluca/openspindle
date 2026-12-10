@@ -37,6 +37,7 @@ import {
 import { Z1_GENERIC_SPECS, Z1_PROBING_NC } from "./probing-nc"
 import { HEIGHT_MAP } from "./strategies/height-map"
 import { ROUTINES } from "./strategies/routines"
+import { cornerDescents } from "./3d-probe/blocks"
 import { Z_PROBE } from "./strategies/z-probe"
 import { ROTARY_Z } from "./strategies/rotary-z"
 import {
@@ -158,6 +159,7 @@ export class MakeraZ1 extends FixtureKit {
     cycles: [HEIGHT_MAP, ROTARY_Z, Z_PROBE, ROUTINES],
     routineTop: probe3dBedZ,
     sections: Z1_PROBING_SECTIONS,
+    cornerDescents,
     readers: { grids: g32Grids, touches: touchPoints },
   }
   readonly firmware = new Z1Firmware()

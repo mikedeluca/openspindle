@@ -58,6 +58,7 @@ import {
   lastRunOnVacuumBed,
   recordHoldDownRun,
 } from "./hold-down-state"
+import { useProbeReach } from "./use-probe-reach"
 import { useStockConflict } from "./use-stock-conflict"
 import type { RunChecklist } from "./run-checklist"
 import { openDialog } from "@/features/shell/dialogs"
@@ -78,6 +79,7 @@ export function useRunChecklist(
   const diagnostics = usePlateDiagnostics(plate)
   const designRules = usePlateDesignRuleCheck(plate)
   const stockConflict = useStockConflict(plate)
+  const probeReach = useProbeReach(plate)
   const device = snapshot.connection.device
   const connectedDeviceId = device ? machineId(device) : null
   const anchors = snapshot.anchors.value
@@ -111,6 +113,7 @@ export function useRunChecklist(
     snapshot,
     check,
     stockConflict,
+    probeReach,
     holdDownConfirmed: !!plate && confirmed === plate.id,
     lastRunOnVacuumBed:
       connectedDeviceId !== null && lastRuns.get(connectedDeviceId) === true,

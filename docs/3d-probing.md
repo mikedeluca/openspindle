@@ -72,6 +72,21 @@ The title names the probe in the plate's T9999 entry. `M480.n` runs the routine 
 
 The wait and the routine form one **3D probing** section in the Plates list, the G-code list and the Job timeline. When a plate combines operations, only an operation of these four strategies may run `M480`, with T9999 active, a stopped spindle and `G21 G90`. The 3D view draws the probe's path green as the firmware moves ([firmware-preview.md](firmware-preview.md)): its touches and side searches meet the stock and the plate's fixtures where the plate places them, and what the plate does not model, such as a pocket, is found where the plate's work origin is when the routine reaches it from its start, or else where its start was set for it.
 
+### Probe reach
+
+Before Run, the checklist's **Probe clear** follows where the probe goes in each Outside corner that starts from a stored anchor (a start picked in the 3D view is one): from the start, the corner, the distances, the depth and the probe's ball (its diameter in the tool library), it comes down beside each side where the machine's firmware does (the kit's `cornerDescents`). The piece it probes is the tallest of the plate's stock and fixtures under its start, so a corner picked on a clamp probes the clamp, and the stock is then one of the other pieces. A fixture turned on the bed stands only under its own outline, not under the larger square box around it, so a start on the stock beside a clamp turned at 45° probes the stock; one tilted about X or Y stands under its whole box.
+
+It fails Run, naming the operation, when the model already has the probe hit something:
+
+- the start is off the piece's top;
+- a descent comes down on the piece's side, within the ball's radius of it: the message gives a distance that clears it both from the same start and from the start picked again, which then sits half that distance inside the corner; the start must then be picked again, as a picked start keeps its place;
+- the depth reaches the piece's underside, so the probe comes down onto what the piece rests on;
+- a descent comes down within the ball's radius of another of the plate's pieces whose top is above where it comes down, or within the ball's radius and 10 mm of another plate's stock or fixtures.
+
+It passes with a warning when the probe only comes closer than 10 mm (`PLACEMENT_MARGIN`) to them: the start less than 10 mm inside the two sides it probes, a descent less than the ball's radius and 10 mm from the piece's side or from another of the plate's pieces, which a piece placed from the bed's photo or a typed size may be off by; or a descent beyond the kit's working area (`workArea` from `workAreaOrigin`, the machine's published travel rather than its configured limits).
+
+A corner from the probe position, which starts wherever the probe is, one whose probe has no ball diameter in the library, and the other routines are not checked; neither is the path the probe takes from where it comes down back to the side, only where it comes down.
+
 ### In the Job tab
 
 The firmware's routines reply to every connection, even from a played file, so the machine reports each contact (`[PRB:x,y,z:1]`). The operation's card in the Job tab counts them as they come, then shows the machine X and Y where the routine set work X0 and Y0, the top it set Z0 on, after an outside corner the stock's **Measured thickness** above what the plate's stock rests on, and a pocket's or boss's size between the sides it touched, or that the machine stopped before the routine found it ([device-jobs.md](device-jobs.md#the-job-tab)).
