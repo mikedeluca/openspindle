@@ -1,0 +1,20 @@
+# Secret scanning before each commit: install with `pre-commit install`. The full checks (lint,
+# types, formatting, tests, build) run in CI, and the Security workflow repeats these scans on
+# every pull request (.github/workflows/security.yml). Adapted from Chris's OpenSpindle fork.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: detect-private-key
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        # The baseline itself, and data files that only hold upstream release hashes.
+        exclude: '(\.secrets\.baseline|build/third-party-notices\.json|public/tool-libraries/provenance\.json|package-lock\.json)$'
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

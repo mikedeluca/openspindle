@@ -1,0 +1,19 @@
+# gitleaks configuration, read by the pre-commit hook (.pre-commit-config.yaml) and the Security
+# workflow (.github/workflows/security.yml). The default rules apply; accepted false positives go
+# in the allowlist, each with its reason.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Accepted false positives"
+# The baseline lists only hashes of what detect-secrets found and accepted.
+paths = ['''\.secrets\.baseline$''']
+regexes = [
+  # Makera configuration keys named in the docs and their tests, such as coordinate.anchor1_x.
+  '''coordinate\.anchor\d''',
+  # Message keys, such as key: "probe3d.stockPlaced".
+  '''^probe3d\.stock\w+$''',
+  # The documented example of a remote gamepad pairing key, now and as earlier commits had it.
+  '''00112233445566778899aabbccddeeff''',
+  '''c1d3b2fc038753a0374fbfd8adcfa12d''',
+]
