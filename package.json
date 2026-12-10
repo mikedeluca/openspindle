@@ -38,7 +38,7 @@
     "lint": "eslint src electron packages vite.config.ts electron.vite.config.ts tools host",
     "format": "prettier --write src electron host packages tools vite.config.ts electron.vite.config.ts",
     "check": "prettier --check src electron host packages tools vite.config.ts electron.vite.config.ts",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"electron/**/*.test.ts\"",
     "icon": "electron scripts/app-icon.mjs",
     "sim:z1": "node tools/z1-simulator/main.ts",
     "sim:remote-gamepad": "node tools/remote-gamepad-sim/main.ts",

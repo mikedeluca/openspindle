@@ -44,11 +44,15 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
   enableCookieEncryption: false
-# Installed apps update from this repository's GitHub releases (electron/main/updates.ts): builds
-# write latest-mac.yml or latest.yml beside the artifacts and app-update.yml into the app. Owner and repo come
-# from the git remote; without one, a build leaves both out and cannot update.
+# Installed apps update from NuVoxel's GitHub releases (electron/main/updates.ts): builds write
+# latest-mac.yml or latest.yml beside the artifacts and app-update.yml, which names this repository,
+# into the app. The app reads the release's files at releases/latest/download/ and checks its signed
+# manifest.json (docs/releasing.md). A fork that releases its own builds sets owner and repo here or
+# with -c.publish.owner=OWNER -c.publish.repo=REPOSITORY; its releases install as unsigned.
 publish:
   provider: github
+  owner: nuvoxel
+  repo: machine
 # The files Spinnvill opens (FILE_KINDS in src/platform/contract/files.ts): the system opens
 # its own projects with it, and lists it under Open With for NC programs without taking them
 # from the CAM or editor that opens them now (mac below; build/installer.nsh on Windows). The app

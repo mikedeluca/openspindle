@@ -2,8 +2,9 @@
 # version and its release notes, worked out from the titles of the pull requests merged since the
 # last release. Merging it tags the release and creates it as a draft; the build jobs then build,
 # sign and notarize the universal Mac app and build the Windows installer, attaching both to the
-# draft, and the publish job publishes it once both are there. Installed apps update to it. See
-# docs/releasing.md.
+# draft, and the manifest job attaches the manifest that lists them. The maintainer signs it with
+# NuVoxel's key and publishes the release (scripts/sign-release.sh). Installed apps update to it.
+# See docs/releasing.md.
 name: Release
 
 on:
@@ -179,18 +180,34 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload "$TAG" release/Spinnvill-Setup-*.exe release/Spinnvill-Setup-*.exe.blockmap release/latest.yml --clobber
 
-  # The draft is published only once both apps are attached: published releases are immutable.
-  publish:
+  # Once both apps are attached, the manifest that lists them goes on the draft, which stays a
+  # draft: the maintainer signs the manifest with NuVoxel's key, which never goes into CI, and
+  # publishes it (scripts/sign-release.sh, docs/releasing.md). Published releases are immutable,
+  # so the signature has to be attached first.
+  manifest:
     needs: [release-please, build-mac, build-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - name: Publish the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Attach the release manifest to the draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag }}
-          VERSION: ${{ needs.release-please.outputs.version }}
-        run: gh release edit "$TAG" --title "Spinnvill $VERSION" --draft=false --latest
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$TAG" -D "$RUNNER_TEMP/release" -p 'latest*.yml' -p '*.zip' -p '*.dmg' -p '*.exe'
+          node scripts/release-manifest.mjs make "$RUNNER_TEMP/release"
+          gh release upload "$TAG" "$RUNNER_TEMP/release/manifest.json" --clobber
+          echo "::notice::$TAG is a draft until it is signed and published: scripts/sign-release.sh $TAG --publish"
