@@ -1,3 +1,7 @@
+import {
+  shownBedPicture,
+  useBedPicture,
+} from "@/features/bed-photo/bed-picture"
 import { useEffect, useMemo, useState } from "react"
 import { BedViewer } from "@/components/workspace/bed-viewer"
 import type {
@@ -375,6 +379,7 @@ export function PrepareViewer({
   const selection = usePrepareSelection()
   const camera = useViewerCamera("workspace")
   const [style] = useVisualStyle()
+  const bedPicture = shownBedPicture(useBedPicture())
   const focus = useProblemFocus()
   const shown = useShownProblem()
   const highlighted = useHighlightedLines(shown?.diagnostic ?? null, highlight)
@@ -478,6 +483,7 @@ export function PrepareViewer({
         view={camera.view}
         viewLocked={camera.locked}
         sharedBed={camera.oneBed}
+        bedPicture={bedPicture}
         style={style}
         resetKey={camera.resetKey}
         zoom={camera.zoom}

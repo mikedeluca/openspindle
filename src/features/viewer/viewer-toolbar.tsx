@@ -2,6 +2,7 @@ import type { OrbitPose } from "@/components/workspace/viewer/bed-scene"
 import type { ReactNode } from "react"
 import { useEffect, useState } from "react"
 import {
+  Camera,
   Cuboid,
   Cylinder,
   Layers3,
@@ -29,6 +30,10 @@ import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { ViewMode } from "@/components/workspace/bed-viewer"
 import { keyForViewer } from "@/components/workspace/viewer/setup-arranger"
+import {
+  toggleBedPicture,
+  useBedPicture,
+} from "@/features/bed-photo/bed-picture"
 import { isVisualStyle, useVisualStyle } from "./visual-style"
 
 /** Limits match the viewer's orbit controls, which report wheel zoom through onZoomChange. */
@@ -124,6 +129,7 @@ export function ViewerToolbar({
   camera: ViewerCamera
   children?: ReactNode
 }) {
+  const bedPicture = useBedPicture()
   return (
     <Card
       className="absolute top-1/2 left-4 z-10 -translate-y-1/2 gap-1 p-1"
@@ -202,6 +208,18 @@ export function ViewerToolbar({
       >
         <LayoutGrid />
       </Toggle>
+      {bedPicture.picture && (
+        <Toggle
+          size="sm"
+          className="size-8"
+          pressed={bedPicture.shown}
+          aria-label="Bed photo"
+          title="Bed photo"
+          onPressedChange={toggleBedPicture}
+        >
+          <Camera />
+        </Toggle>
+      )}
       <Separator />
       <VisualStyleMenu />
       {children && <Separator />}
