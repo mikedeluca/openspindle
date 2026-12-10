@@ -1,8 +1,11 @@
 import { useNavigate } from "@tanstack/react-router"
 import {
   Box,
+  Camera,
+  CircleStop,
   CircuitBoard,
   Crosshair,
+  ScanSearch,
   Settings2,
   ShieldCheck,
   ListChecks,
@@ -18,6 +21,8 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/app/workspace/workspace-context"
+import { usePhotographBed } from "@/features/bed-photo/use-photograph-bed"
+import { usePlaceStock } from "@/features/bed-photo/use-place-stock"
 import { checkPlateDesignRules } from "@/features/design-rules/design-rule-check"
 import { openDialog } from "@/features/shell/dialogs"
 import {
@@ -28,7 +33,7 @@ import { ArrangeTools } from "./arrange/arrange-tools"
 
 /**
  * Tools over the viewer, as icons that say what they do on hover: moving and locking what is
- * selected in it, the Probing and PCB actions, then checking the selected plate's design rules
+ * selected in it, the Probing and PCB actions, photographing the bed and setting the stock where the photo shows it, then checking the selected plate's design rules
  * and the workspace settings.
  */
 export function PrepareToolbar() {
@@ -36,6 +41,8 @@ export function PrepareToolbar() {
   const probingReason = useProbingReason()
   const workspace = useWorkspaceStore()
   const hasPlate = useWorkspace((state) => selectedPlate(state) !== null)
+  const photo = usePhotographBed()
+  const place = usePlaceStock()
   return (
     <Card
       size="sm"
@@ -97,6 +104,22 @@ export function PrepareToolbar() {
             onClick={() => openDialog({ kind: "add-operation", preset: "pcb" })}
           >
             <CircuitBoard />
+          </ToolbarButton>
+          <ToolbarButton
+            label={photo.shooting ? "Stop photographing" : "Photograph the bed"}
+            description="Parks the spindle, moves the bed under the machine's camera and draws what it sees on the bed, from above."
+            reason={photo.reason}
+            onClick={photo.run}
+          >
+            {photo.shooting ? <CircleStop /> : <Camera />}
+          </ToolbarButton>
+          <ToolbarButton
+            label="Set the stock where the photo shows it"
+            description="Moves the selected plate's stock, with the design on it, onto the piece of its size in the bed's photo."
+            reason={place.reason}
+            onClick={place.run}
+          >
+            <ScanSearch />
           </ToolbarButton>
           <Separator orientation="vertical" />
           <ToolbarButton

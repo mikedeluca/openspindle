@@ -2,7 +2,12 @@ import { describe, expect, test } from "vitest"
 import { DEFAULT_KIT } from "@/domain/fixtures/catalog"
 import type { GCodeProgram } from "@/domain/nc/gcode"
 import type { Stock } from "@/domain/stock/stock"
-import { PLATE_GAP, bedArea, layoutPlates } from "./bed-viewer-layout"
+import {
+  PLATE_GAP,
+  bedArea,
+  bedPictureShift,
+  layoutPlates,
+} from "./bed-viewer-layout"
 import type { ViewerPlate } from "./viewer/viewer-input"
 
 const emptyProgram: GCodeProgram = {
@@ -111,5 +116,25 @@ describe("layoutPlates", () => {
     const layout = layoutPlates([], bed)
     expect(layout.placements).toEqual([])
     expect(layout.bounds.max[0]).toBeGreaterThan(layout.bounds.min[0])
+  })
+})
+
+describe("bedPictureShift", () => {
+  const first = plate("a", [10, 10, 0])
+  const second = plate("b", [10, 10, 0])
+  const { placements } = layoutPlates([first, second], bed)
+
+  test("with the selected plate's bed", () => {
+    expect(placements[1].offsetX).not.toBe(placements[0].offsetX)
+    expect(bedPictureShift(placements, "b")).toBe(placements[1].offsetX)
+  })
+
+  test("with the first plate's bed when none is selected, or the selected one is gone", () => {
+    expect(bedPictureShift(placements, null)).toBe(placements[0].offsetX)
+    expect(bedPictureShift(placements, "c")).toBe(placements[0].offsetX)
+  })
+
+  test("unshifted without plates", () => {
+    expect(bedPictureShift([], null)).toBe(0)
   })
 })
