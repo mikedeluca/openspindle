@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { describe, test } from "node:test"
+import { describe, test } from "vitest"
 import type { Telemetry } from "../../contract/index.ts"
 import { MachineError } from "../../core/errors.ts"
 import { toolResetForRun } from "../../core/operations/job-runner.ts"
