@@ -2,7 +2,7 @@
 
 `npm run dist:mac` builds `release/Spinnvill-<version>-universal.dmg`, and the `-universal-mac.zip` that installed apps update from: one app for Apple silicon and Intel, signed with a Developer ID Application certificate, notarized by Apple and stapled, so it opens on any Mac without a Gatekeeper warning. `npm run package:mac` is the quick build for this Mac only: an ad-hoc signed `release/mac*/Spinnvill.app`, not notarized.
 
-`npm run dist:win` builds `release/Spinnvill-Setup-<version>.exe`, the Windows installer, for x64, which Windows on Arm runs emulated. It installs Spinnvill for the user who runs it, in `%LOCALAPPDATA%\Programs\spinnvill`, without administrator rights, and installed apps update from it. It is not signed yet ([Signing on Windows](#signing-on-windows)). `npm run package:win` builds the same without reading `.env`; both run on macOS as well as on Windows.
+`npm run dist:win` builds `release/Spinnvill-Setup-<version>.exe`, the Windows installer, for x64, which Windows on Arm runs emulated. It installs Spinnvill for the user who runs it, in `%LOCALAPPDATA%\Programs\spinnvill`, without administrator rights, and installed apps update from it. Release builds are signed through SignPath once it is set up ([Signing on Windows](#signing-on-windows)). `npm run package:win` builds the same without reading `.env`; both run on macOS as well as on Windows.
 
 Packaged apps keep only Electron's English resources (`electronLanguages` in [electron-builder.yml](../electron-builder.yml): `en` on macOS, `en-US` on Windows, which names them by region), as the interface is English: without Chromium's other translations the app is 50 MB smaller, and whatever the computer's language, Chromium's locale is en-US (times and numbers the app formats with the default locale look as they do in the US) and macOS's own dialogs are in English.
 
@@ -145,7 +145,37 @@ The release notes are the release's section of CHANGELOG.md: the titles of the `
 
 ## Signing on Windows
 
-The Windows installer is not signed yet, so SmartScreen warns before it runs ("Windows protected your PC") until the user chooses **More info**, then **Run anyway**. It is to be signed through [SignPath Foundation](https://signpath.org), which signs open-source projects' releases for free with its own certificate: Windows then names SignPath Foundation as the publisher. The foundation signs only what a project already releases, so the first Windows releases ship unsigned. Its [terms](https://signpath.org/terms) also ask for a code signing policy on the project's site, naming who writes, reviews and approves releases ([CODE_SIGNING.md](../CODE_SIGNING.md)), multi-factor sign-in for everyone on the team, and a person's approval of every signing request.
+Windows releases are signed through [SignPath Foundation](https://signpath.org), which signs open-source projects' releases for free with its own certificate: Windows then names SignPath Foundation as the publisher, and SmartScreen stops warning once the certificate has built up reputation. Until SignPath is set up, the installer ships unsigned and Windows warns before it runs it ("Windows protected your PC") until the user chooses **More info**, then **Run anyway**. The foundation signs only what a project already releases, so the first Windows releases ship unsigned.
+
+[.github/actions/windows-installer](../.github/actions/windows-installer/action.yml) builds the installer for both release paths, release.yml and a fork's release tag ([Packages on a fork](#packages-on-a-fork)). With SignPath set up it:
+
+1. Builds the installer as before, then uploads the unpacked app, `release/win-unpacked`, as a run artifact and submits a signing request with the artifact configuration `app`, which signs `Spinnvill.exe`.
+2. Packs the installer again from the signed app (`electron-builder --prepackaged`), uploads it and submits a second request with the artifact configuration `installer`, which signs `Spinnvill-Setup-<version>.exe`.
+3. Writes `latest.yml` and the blockmap again for the signed installer ([scripts/windows-update-feed.mjs](../scripts/windows-update-feed.mjs)): signing changes the file, and installed apps check every download against the size and sha512 in `latest.yml`.
+
+Each request waits, up to 45 minutes, for an approver to approve it in SignPath, so a signed Windows build takes two approvals. SignPath fetches each artifact from the run itself and checks that it came from this repository's workflow on GitHub-hosted runners, so only what this repository builds can be signed. On a fork's tag path only release tags are signed; pushes to `main` build unsigned packages without asking anyone. The artifact configurations are kept in [.signpath/artifact-configurations](../.signpath/artifact-configurations): they restrict each file to its name, the product name and the release's version, as SignPath Foundation requires. Change them in SignPath and here together.
+
+SignPath Foundation's [terms](https://signpath.org/terms) also ask for an OSI-approved license, a release that already exists in the form to be signed, the [code signing policy](../CODE_SIGNING.md) linked from the project's home page with the team's roles and a privacy statement, multi-factor sign-in for everyone on the team on GitHub and SignPath, and a person's approval of every signing request.
+
+### Setting up SignPath
+
+Once the foundation has accepted the project and SignPath has created its organization:
+
+1. In SignPath, link the predefined **GitHub.com** trusted build system to the project, and install the SignPath GitHub App on this repository.
+2. Under the project's **Artifact Configurations**, add `app` and `installer` with the contents of the two files in `.signpath/artifact-configurations`.
+3. In the `release-signing` signing policy, allow only release tags (`refs/tags/v*`) and, for release.yml, `main`, and require an approver's approval.
+4. Create a CI user with the Submitter role on that policy and an API token, then store the token and the IDs:
+
+   ```sh
+   gh secret set SIGNPATH_API_TOKEN --repo OWNER/REPO
+   gh variable set SIGNPATH_ORGANIZATION_ID --repo OWNER/REPO --body <organization ID>
+   gh variable set SIGNPATH_PROJECT_SLUG --repo OWNER/REPO --body <project slug>
+   gh variable set SIGNPATH_SIGNING_POLICY_SLUG --repo OWNER/REPO --body release-signing
+   ```
+
+   The token is a repository secret because a fork's release tag cannot use the `release` environment, which only `main` deploys to. It can only ask for signatures, each of which an approver still approves.
+
+Without all four, the action builds the installer unsigned and says so in the run's notices. electron-updater checks an update's Authenticode signature only against a publisher named in `app-update.yml`, and the build names none, so the NuVoxel manifest signature is still what vouches for an update ([Updates](#updates)).
 
 ## Releasing from a Mac
 

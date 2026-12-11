@@ -54,7 +54,13 @@ jobs:
     name: Windows and Linux installers
     needs: checks
     if: github.repository != 'openspindle/openspindle' && github.event_name != 'pull_request'
+    # SignPath fetches the Windows build it signs from the run's artifacts.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/desktop-packages.yml
+    # SIGNPATH_API_TOKEN, which signs Windows release tags (docs/releasing.md#signing-on-windows).
+    secrets: inherit
 
   fork-release-draft:
     name: Draft Windows and Linux release
@@ -86,6 +92,7 @@ jobs:
       (github.repository == 'openspindle/openspindle' || vars.RELEASE_APP_CLIENT_ID != '')
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/release.yml
     secrets: inherit
 

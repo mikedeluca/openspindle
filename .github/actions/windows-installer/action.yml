@@ -1,0 +1,184 @@
+# Builds the Windows installer and its update feed in release/, after npm ci on a Windows runner.
+#
+# With SignPath set up (all four signpath inputs given), the app is signed in two signing requests,
+# each of which an approver approves in SignPath: first Spinnvill.exe in the unpacked app, before
+# electron-builder packs it into the installer, then the installer itself. Signing changes the
+# installer, so latest.yml and the blockmap are written again for the signed file. Without SignPath
+# the installer is built unsigned, as before. See docs/releasing.md#signing-on-windows and
+# CODE_SIGNING.md.
+name: Windows installer
+description: Builds the Windows installer, signed through SignPath Foundation when SignPath is set up.
+
+inputs:
+  builder-args:
+    description: More electron-builder arguments, separated by spaces, such as -c.publish.owner=OWNER.
+    required: false
+    default: ""
+  signpath-api-token:
+    description: The API token of the SignPath user that submits signing requests (SIGNPATH_API_TOKEN).
+    required: false
+    default: ""
+  signpath-organization-id:
+    description: The SignPath organization's ID (SIGNPATH_ORGANIZATION_ID).
+    required: false
+    default: ""
+  signpath-project-slug:
+    description: The SignPath project's slug (SIGNPATH_PROJECT_SLUG).
+    required: false
+    default: ""
+  signpath-signing-policy-slug:
+    description: The SignPath signing policy's slug, release-signing for SignPath Foundation (SIGNPATH_SIGNING_POLICY_SLUG).
+    required: false
+    default: ""
+
+outputs:
+  signed:
+    description: "true when SignPath signed the app and the installer."
+    value: ${{ steps.mode.outputs.signed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Choose signed or unsigned
+      id: mode
+      shell: bash
+      env:
+        HAS_TOKEN: ${{ inputs.signpath-api-token != '' }}
+        ORGANIZATION: ${{ inputs.signpath-organization-id }}
+        PROJECT: ${{ inputs.signpath-project-slug }}
+        POLICY: ${{ inputs.signpath-signing-policy-slug }}
+      run: |
+        if [ "$HAS_TOKEN" = true ] && [ -n "$ORGANIZATION" ] && [ -n "$PROJECT" ] && [ -n "$POLICY" ]; then
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "signed=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::SignPath is not set up, so the Windows installer is not signed; see docs/releasing.md#signing-on-windows"
+        fi
+        version=$(node -p "require('./package.json').version")
+        # electron-builder writes the version and the build number (BUILD_NUMBER, 0 when unset)
+        # into Spinnvill.exe's product version, and the version alone into the installer's.
+        build="${BUILD_NUMBER:-0}"
+        [[ "$build" =~ ^[0-9]+$ ]] || build=0
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "exe-version=$version.$build" >> "$GITHUB_OUTPUT"
+
+    - name: Build the installer, unsigned
+      if: steps.mode.outputs.signed != 'true'
+      shell: bash
+      env:
+        BUILDER_ARGS: ${{ inputs.builder-args }}
+      run: |
+        read -ra args <<< "$BUILDER_ARGS"
+        npm run dist:win -- --publish never "${args[@]}"
+
+    # 1. The full build, as unsigned: release/win-unpacked is the app with everything packing adds
+    #    (app-update.yml, the licenses), and SignPath signs its Spinnvill.exe. electron-builder
+    #    writes app-update.yml only when it packs for the installer, not for --dir or --prepackaged,
+    #    so the app is packed here with the installer, which step 2 builds again.
+    - name: Build the app
+      if: steps.mode.outputs.signed == 'true'
+      shell: bash
+      env:
+        BUILDER_ARGS: ${{ inputs.builder-args }}
+      run: |
+        read -ra args <<< "$BUILDER_ARGS"
+        npm run dist:win -- --publish never "${args[@]}"
+        if [ ! -f release/win-unpacked/resources/app-update.yml ]; then
+          echo "::error::The packed app has no app-update.yml, so a signed build of it could not update"
+          exit 1
+        fi
+
+    - name: Upload the app for signing
+      if: steps.mode.outputs.signed == 'true'
+      id: upload-app
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: windows-app-unsigned
+        path: release/win-unpacked/
+        retention-days: 1
+        overwrite: true
+        if-no-files-found: error
+
+    - name: Sign the app (approve the request in SignPath)
+      if: steps.mode.outputs.signed == 'true'
+      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      with:
+        api-token: ${{ inputs.signpath-api-token }}
+        organization-id: ${{ inputs.signpath-organization-id }}
+        project-slug: ${{ inputs.signpath-project-slug }}
+        signing-policy-slug: ${{ inputs.signpath-signing-policy-slug }}
+        artifact-configuration-slug: app
+        github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+        parameters: |
+          version: "${{ steps.mode.outputs.exe-version }}"
+        wait-for-completion: true
+        # Time for an approver to approve the request.
+        wait-for-completion-timeout-in-seconds: 2700
+        output-artifact-directory: ${{ runner.temp }}/signed-app
+
+    # The signed artifact holds the whole app with Spinnvill.exe signed.
+    - name: Put the signed app in place
+      if: steps.mode.outputs.signed == 'true'
+      shell: bash
+      run: |
+        cp -R "$RUNNER_TEMP/signed-app/." release/win-unpacked/
+        status=$(pwsh -NoProfile -Command '(Get-AuthenticodeSignature release/win-unpacked/Spinnvill.exe).Status')
+        if [ "$status" != Valid ]; then
+          echo "::error::Spinnvill.exe is not validly signed after SignPath: $status"
+          exit 1
+        fi
+
+    # 2. The installer again, packed from the signed app, with latest.yml and its blockmap.
+    - name: Build the installer from the signed app
+      if: steps.mode.outputs.signed == 'true'
+      shell: bash
+      env:
+        BUILDER_ARGS: ${{ inputs.builder-args }}
+      run: |
+        read -ra args <<< "$BUILDER_ARGS"
+        node node_modules/electron-builder/cli.js --win --prepackaged release/win-unpacked --publish never "${args[@]}"
+
+    - name: Upload the installer for signing
+      if: steps.mode.outputs.signed == 'true'
+      id: upload-installer
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        path: release/Spinnvill-Setup-${{ steps.mode.outputs.version }}.exe
+        # The installer itself, not a zip of it.
+        archive: false
+        retention-days: 1
+        overwrite: true
+        if-no-files-found: error
+
+    - name: Sign the installer (approve the request in SignPath)
+      if: steps.mode.outputs.signed == 'true'
+      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      with:
+        api-token: ${{ inputs.signpath-api-token }}
+        organization-id: ${{ inputs.signpath-organization-id }}
+        project-slug: ${{ inputs.signpath-project-slug }}
+        signing-policy-slug: ${{ inputs.signpath-signing-policy-slug }}
+        artifact-configuration-slug: installer
+        github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
+        parameters: |
+          version: "${{ steps.mode.outputs.version }}"
+        wait-for-completion: true
+        wait-for-completion-timeout-in-seconds: 2700
+        output-artifact-directory: ${{ runner.temp }}/signed-installer
+        skip-decompress: true
+
+    # Signing changed the installer: latest.yml and the blockmap describe the unsigned one.
+    - name: Put the signed installer in place and update the feed
+      if: steps.mode.outputs.signed == 'true'
+      shell: bash
+      env:
+        INSTALLER: Spinnvill-Setup-${{ steps.mode.outputs.version }}.exe
+      run: |
+        cp "$RUNNER_TEMP/signed-installer/$INSTALLER" "release/$INSTALLER"
+        status=$(pwsh -NoProfile -Command "(Get-AuthenticodeSignature 'release/$INSTALLER').Status")
+        if [ "$status" != Valid ]; then
+          echo "::error::$INSTALLER is not validly signed after SignPath: $status"
+          exit 1
+        fi
+        node scripts/windows-update-feed.mjs "release/$INSTALLER" release/latest.yml
+        echo "::notice::$INSTALLER and Spinnvill.exe are signed by SignPath Foundation"

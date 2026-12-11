@@ -129,12 +129,15 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
     runs-on: windows-2025
-    timeout-minutes: 60
-    # Sentry's token belongs to this environment, which only main deploys to.
+    # Includes the time an approver takes to approve the two SignPath signing requests.
+    timeout-minutes: 120
+    # Sentry's and SignPath's tokens belong to this environment, which only main deploys to.
     environment: release
-    # Attaches the installer to the draft release.
+    # Attaches the installer to the draft release; SignPath fetches the build it signs from the
+    # run's artifacts.
     permissions:
       contents: write
+      actions: read
     env:
       TAG: ${{ needs.release-please.outputs.tag }}
       # The installer's file version is the release's version and this build number.
@@ -155,15 +158,21 @@ jobs:
 
       - run: npm ci
 
-      # Not signed yet: Windows warns before it runs an installer from the internet that no
-      # certificate vouches for (docs/releasing.md).
-      - name: Build
+      # Signed through SignPath Foundation once SignPath is set up, and unsigned until then, when
+      # Windows warns before it runs an installer from the internet that no certificate vouches
+      # for (docs/releasing.md#signing-on-windows).
+      - name: Build and sign
+        uses: ./.github/actions/windows-installer
         env:
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: npm run dist:win -- --publish never
+        with:
+          signpath-api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          signpath-organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          signpath-project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signpath-signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
 
       - name: Check that the app can update
         run: |
