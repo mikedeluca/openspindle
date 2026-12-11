@@ -10,7 +10,11 @@ jobs:
   package:
     name: Package (${{ matrix.platform }} x64)
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.timeout }}
+    # actions: read lets SignPath fetch the Windows build it signs (docs/releasing.md).
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -18,9 +22,12 @@ jobs:
           - platform: windows
             runner: windows-2025
             script: dist:win
+            # A signed release waits for two signing requests to be approved in SignPath.
+            timeout: 120
           - platform: linux
             runner: ubuntu-24.04
             script: dist:linux
+            timeout: 45
     defaults:
       run:
         shell: bash
@@ -41,12 +48,24 @@ jobs:
           fi
       - run: npm ci
       - name: Build package for this repository
+        if: matrix.platform != 'windows'
         env:
           BUILD_SCRIPT: ${{ matrix.script }}
         run: |
           npm run "$BUILD_SCRIPT" -- --publish never \
             -c.publish.owner="$GITHUB_REPOSITORY_OWNER" \
             -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+      # Signed through SignPath Foundation on a release tag, once SignPath is set up, and
+      # unsigned otherwise: every signing request waits for an approver (CODE_SIGNING.md).
+      - name: Build the Windows installer for this repository
+        if: matrix.platform == 'windows'
+        uses: ./.github/actions/windows-installer
+        with:
+          builder-args: -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
+          signpath-api-token: ${{ github.ref_type == 'tag' && secrets.SIGNPATH_API_TOKEN || '' }}
+          signpath-organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          signpath-project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signpath-signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
       - name: Collect package and update metadata
         id: files
         run: |

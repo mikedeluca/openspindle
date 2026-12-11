@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "app": the unpacked Windows app, release/win-unpacked, as
+  actions/upload-artifact zips it (its files at the zip's root). Signs Spinnvill.exe, the app's own
+  executable; what Electron and the npm packages bring stays as it is (CODE_SIGNING.md).
+  In SignPath: Projects > the project > Artifact Configurations > New, slug "app".
+  electron-builder writes the release's version and the build number into the executable's product
+  version, so the workflow passes that four-part version (.github/actions/windows-installer).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Spinnvill.exe" product-name="Spinnvill" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

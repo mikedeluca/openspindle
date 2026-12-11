@@ -162,7 +162,7 @@ See [Always-on host](docs/always-on-host.md) and [Two cameras and job timelapses
 
 **macOS:** download `Spinnvill-<version>-universal.dmg` from the [latest release](../../releases/latest) and drag Spinnvill to **Applications**. Allow local network access when macOS asks, or Spinnvill cannot reach the machine; you can turn it on later in **System Settings › Privacy & Security › Local Network**.
 
-**Windows:** download `Spinnvill-Setup-<version>.exe` from the [latest release](../../releases/latest) and run it: it installs Spinnvill for your user, without administrator rights, and starts it. The installer is for x64 PCs and runs on Windows on Arm too. It is not signed yet, so Windows warns before running it: choose **More info**, then **Run anyway**. Allow Spinnvill through the firewall when Windows asks, or it does not find machines on the network; entering a machine's IP address works either way.
+**Windows:** download `Spinnvill-Setup-<version>.exe` from the [latest release](../../releases/latest) and run it: it installs Spinnvill for your user, without administrator rights, and starts it. The installer is for x64 PCs and runs on Windows on Arm too. Until releases are signed through SignPath Foundation ([Code signing policy](CODE_SIGNING.md)), Windows warns before running it: choose **More info**, then **Run anyway**. Allow Spinnvill through the firewall when Windows asks, or it does not find machines on the network; entering a machine's IP address works either way.
 
 **Linux (x64):** download the AppImage from the repository's release or a
 [Windows and Linux packages build](docs/releasing.md#packages-on-a-fork).
