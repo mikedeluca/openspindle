@@ -97,7 +97,7 @@ export class Repository<TValue> {
           {
             store: this.key,
             severity: "error",
-            message: `${title} was saved by a newer version of Spinnvill.`,
+            message: `${title} was saved by a newer version of NuVoxel Machines.`,
           },
         ],
       }
@@ -107,7 +107,7 @@ export class Repository<TValue> {
       (!upgrade || envelope.version < upgrade.oldest)
     )
       return failed(
-        `${title} is from an earlier version of Spinnvill, which this version cannot read.`
+        `${title} is from an earlier version of NuVoxel Machines, which this version cannot read.`
       )
     try {
       const data =

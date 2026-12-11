@@ -21,7 +21,7 @@ export const DEFAULT_HOLD_DOWN: PlateHoldDown = {
 
 export const HOLD_DOWN_SOURCE_LABELS: Record<PlateHoldDown["source"], string> =
   {
-    port: "Machine port (Spinnvill switches it)",
+    port: "Machine port (NuVoxel Machines switches it)",
     hand: "Switched by hand at the vacuum",
   }
 

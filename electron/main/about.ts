@@ -17,7 +17,7 @@ const noticesFile = () =>
 /** The folder with Electron's licenses, as the credits name it. */
 const resourcesFolder = () =>
   process.platform === "darwin"
-    ? "Spinnvill.app/Contents/Resources"
+    ? "NuVoxel Machines.app/Contents/Resources"
     : `the resources folder of ${path.dirname(process.execPath)}`
 
 async function credits(): Promise<string | undefined> {
@@ -27,11 +27,11 @@ async function credits(): Promise<string | undefined> {
     )
     const license = await readFile(
       app.isPackaged
-        ? path.join(process.resourcesPath, "LICENSE.spinnvill.txt")
+        ? path.join(process.resourcesPath, "LICENSE.nuvoxel-machines.txt")
         : fileURLToPath(new URL("../../LICENSE", import.meta.url)),
       "utf8"
     )
-    return `Spinnvill (fork of OpenSpindle)\n\n${license.trim()}\n\n${creditsText(notices, resourcesFolder())}`
+    return `NuVoxel Machines (a fork of OpenSpindle, by way of Spinnvill)\n\n${license.trim()}\n\n${creditsText(notices, resourcesFolder())}`
   } catch (error) {
     log.error("The About panel has no credits", error)
     return undefined
@@ -62,11 +62,11 @@ export async function openCredits(): Promise<void> {
   if (text === undefined) {
     showErrorMessage(
       "The open-source licenses could not be read",
-      "Spinnvill's log has the details."
+      "The app's log has the details."
     )
     return
   }
-  const file = path.join(app.getPath("temp"), "Spinnvill Licenses.txt")
+  const file = path.join(app.getPath("temp"), "NuVoxel Machines Licenses.txt")
   await writeFile(file, text)
   const error = await shell.openPath(file)
   if (error) log.error(`Opening ${file} failed: ${error}`)

@@ -586,7 +586,7 @@ export function PatternEditor({ initial, onApply, libraryCutting }: Props) {
           </div>
           <p className="shrink-0 text-xs text-muted-foreground">
             Recheck work origin, safe Z, V-bit width, fixtures and toolsetter in
-            Spinnvill before machining.
+            NuVoxel Machines before machining.
           </p>
         </div>
       </div>

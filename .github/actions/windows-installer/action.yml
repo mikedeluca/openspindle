@@ -1,7 +1,7 @@
 # Builds the Windows installer and its update feed in release/, after npm ci on a Windows runner.
 #
 # With SignPath set up (all four signpath inputs given), the app is signed in two signing requests,
-# each of which an approver approves in SignPath: first Spinnvill.exe in the unpacked app, before
+# each of which an approver approves in SignPath: first NuVoxel Machines.exe in the unpacked app, before
 # electron-builder packs it into the installer, then the installer itself. Signing changes the
 # installer, so latest.yml and the blockmap are written again for the signed file. Without SignPath
 # the installer is built unsigned, as before. See docs/releasing.md#signing-on-windows and
@@ -56,7 +56,7 @@ runs:
         fi
         version=$(node -p "require('./package.json').version")
         # electron-builder writes the version and the build number (BUILD_NUMBER, 0 when unset)
-        # into Spinnvill.exe's product version, and the version alone into the installer's.
+        # into NuVoxel Machines.exe's product version, and the version alone into the installer's.
         build="${BUILD_NUMBER:-0}"
         [[ "$build" =~ ^[0-9]+$ ]] || build=0
         echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -72,7 +72,7 @@ runs:
         npm run dist:win -- --publish never "${args[@]}"
 
     # 1. The full build, as unsigned: release/win-unpacked is the app with everything packing adds
-    #    (app-update.yml, the licenses), and SignPath signs its Spinnvill.exe. electron-builder
+    #    (app-update.yml, the licenses), and SignPath signs its NuVoxel Machines.exe. electron-builder
     #    writes app-update.yml only when it packs for the installer, not for --dir or --prepackaged,
     #    so the app is packed here with the installer, which step 2 builds again.
     - name: Build the app
@@ -116,15 +116,15 @@ runs:
         wait-for-completion-timeout-in-seconds: 2700
         output-artifact-directory: ${{ runner.temp }}/signed-app
 
-    # The signed artifact holds the whole app with Spinnvill.exe signed.
+    # The signed artifact holds the whole app with NuVoxel Machines.exe signed.
     - name: Put the signed app in place
       if: steps.mode.outputs.signed == 'true'
       shell: bash
       run: |
         cp -R "$RUNNER_TEMP/signed-app/." release/win-unpacked/
-        status=$(pwsh -NoProfile -Command '(Get-AuthenticodeSignature release/win-unpacked/Spinnvill.exe).Status')
+        status=$(pwsh -NoProfile -Command '(Get-AuthenticodeSignature -LiteralPath "release/win-unpacked/NuVoxel Machines.exe").Status')
         if [ "$status" != Valid ]; then
-          echo "::error::Spinnvill.exe is not validly signed after SignPath: $status"
+          echo "::error::NuVoxel Machines.exe is not validly signed after SignPath: $status"
           exit 1
         fi
 
@@ -143,7 +143,7 @@ runs:
       id: upload-installer
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
-        path: release/Spinnvill-Setup-${{ steps.mode.outputs.version }}.exe
+        path: release/NuVoxel-Machines-Setup-${{ steps.mode.outputs.version }}.exe
         # The installer itself, not a zip of it.
         archive: false
         retention-days: 1
@@ -172,7 +172,7 @@ runs:
       if: steps.mode.outputs.signed == 'true'
       shell: bash
       env:
-        INSTALLER: Spinnvill-Setup-${{ steps.mode.outputs.version }}.exe
+        INSTALLER: NuVoxel-Machines-Setup-${{ steps.mode.outputs.version }}.exe
       run: |
         cp "$RUNNER_TEMP/signed-installer/$INSTALLER" "release/$INSTALLER"
         status=$(pwsh -NoProfile -Command "(Get-AuthenticodeSignature 'release/$INSTALLER').Status")
@@ -181,4 +181,4 @@ runs:
           exit 1
         fi
         node scripts/windows-update-feed.mjs "release/$INSTALLER" release/latest.yml
-        echo "::notice::$INSTALLER and Spinnvill.exe are signed by SignPath Foundation"
+        echo "::notice::$INSTALLER and NuVoxel Machines.exe are signed by SignPath Foundation"

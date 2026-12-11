@@ -85,12 +85,12 @@ function gamepadLine(
   }
   const here =
     remote?.pairing?.panelId === info.id && remote.link.state === "live"
-  if (here) parts.push("drives this Spinnvill")
+  if (here) parts.push("drives this app")
   else if (pad.spinnvill?.linked)
     parts.push(`sends to ${pad.spinnvill.host}:${pad.spinnvill.port}`)
   else if (remote?.pairing?.panelId === info.id)
-    parts.push("paired with this Spinnvill, not sending")
-  else parts.push("not linked to this Spinnvill")
+    parts.push("paired with this app, not sending")
+  else parts.push("not linked to this app")
   return parts.join(" · ")
 }
 
@@ -104,7 +104,7 @@ function mismatches(info: PanelInfo, device: ConnectedDevice): string[] {
     )
   if (machine.attached && machine.name && machine.name !== device.name)
     found.push(
-      `The panel is attached to ${machine.name}, not to ${device.name}, the machine Spinnvill is connected to.`
+      `The panel is attached to ${machine.name}, not to ${device.name}, the machine NuVoxel Machines is connected to.`
     )
   if (!machine.attached) found.push("No machine is attached to the panel.")
   return found
@@ -242,7 +242,7 @@ function PanelActions({
             disabled={pending}
             onClick={() => send({ kind: "linkGamepad" })}
           >
-            Link to this Spinnvill
+            Link to this app
           </Button>
         )}
         {info.adminConfigured && (
@@ -301,8 +301,8 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
   const info = current?.info ?? null
   const through = device.transport !== "serial" && device.host === host
   const route = through
-    ? "Spinnvill reaches the machine through this panel."
-    : `Spinnvill reaches the machine on its own address; the panel is at ${host}.`
+    ? "NuVoxel Machines reaches the machine through this panel."
+    : `NuVoxel Machines reaches the machine on its own address; the panel is at ${host}.`
   const result = request.data
   return (
     <ControlCard
@@ -381,9 +381,9 @@ export function FillaPanelCard({ device }: { device: ConnectedDevice | null }) {
           )}
           {connection.preferBridge !== null && (
             <FieldDescription>
-              Applies when Spinnvill connects on its own, at launch and after a
-              dropped connection, and only while the machine is idle; a route
-              chosen in Connect device is kept until you disconnect.
+              Applies when NuVoxel Machines connects on its own, at launch and
+              after a dropped connection, and only while the machine is idle; a
+              route chosen in Connect device is kept until you disconnect.
             </FieldDescription>
           )}
           {setRoute.error && (

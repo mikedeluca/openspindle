@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  SignPath artifact configuration "installer": the Windows installer, Spinnvill-Setup-<version>.exe,
+  SignPath artifact configuration "installer": the Windows installer, NuVoxel-Machines-Setup-<version>.exe,
   uploaded as the file itself (upload-artifact's archive: false). Built by electron-builder from the
-  app that the "app" configuration signed, so the Spinnvill.exe inside it is signed too.
+  app that the "app" configuration signed, so the NuVoxel Machines.exe inside it is signed too.
   In SignPath: Projects > the project > Artifact Configurations > New, slug "installer".
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
   </parameters>
-  <pe-file path="Spinnvill-Setup-${version}.exe" product-name="Spinnvill" product-version="${version}">
+  <pe-file path="NuVoxel-Machines-Setup-${version}.exe" product-name="NuVoxel Machines" product-version="${version}">
     <authenticode-sign />
   </pe-file>
 </artifact-configuration>

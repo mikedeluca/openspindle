@@ -24,7 +24,7 @@ const TITLES = {
 } as const
 
 function dialogTitle(newer: boolean, unreadable: boolean) {
-  if (newer) return "Saved data is from a newer Spinnvill"
+  if (newer) return "Saved data is from a newer version of NuVoxel Machines"
   if (unreadable) return "Saved data could not be restored"
   return "Some saved data could not be restored"
 }

@@ -103,7 +103,7 @@ export function readEnvelope(source: string): EnvelopeRead {
   )
   const match = BEGIN.exec(header)
   if (!match || Number(match[2]) > MAX_ENVELOPE_BYTES)
-    throw new Error("Unsupported or invalid Spinnvill setup definition.")
+    throw new Error("Unsupported or invalid NuVoxel Machines setup definition.")
   let cursor = firstEnd + 1
   let encoded = ""
   let complete = false
@@ -122,12 +122,13 @@ export function readEnvelope(source: string): EnvelopeRead {
       !line.startsWith(DATA) ||
       !/^[A-Za-z0-9+/=]{1,120}$/.test(line.slice(DATA.length))
     )
-      throw new Error("Invalid Spinnvill setup data.")
+      throw new Error("Invalid NuVoxel Machines setup data.")
     encoded += line.slice(DATA.length)
     if (encoded.length > Math.ceil(MAX_ENVELOPE_BYTES / 3) * 4)
-      throw new Error("Spinnvill setup data exceeds its limit.")
+      throw new Error("NuVoxel Machines setup data exceeds its limit.")
   }
-  if (!complete) throw new Error("Incomplete Spinnvill setup definition.")
+  if (!complete)
+    throw new Error("Incomplete NuVoxel Machines setup definition.")
   let payload: unknown
   try {
     payload = decodeBase64Json({
@@ -136,7 +137,7 @@ export function readEnvelope(source: string): EnvelopeRead {
       checksum: match[3],
     })
   } catch {
-    throw new Error("Spinnvill setup data is corrupted.")
+    throw new Error("NuVoxel Machines setup data is corrupted.")
   }
   return { version: Number(match[1]), payload, body: source.slice(cursor) }
 }

@@ -33,7 +33,7 @@ const NETWORK_OPTIONS = [
 const ENABLED_HINT =
   "A gamepad paired to a FillaPanel drives the Jog card's gamepad controls, as a pad on this computer does. You still arm it in the Jog card."
 const NETWORK_HINT =
-  "Where the panel can reach Spinnvill. A panel on the network needs Local network; only the paired panel's signed messages are accepted."
+  "Where the panel can reach NuVoxel Machines. A panel on the network needs Local network; only the paired panel's signed messages are accepted."
 
 const PairingSchema = z.object({
   panelId: RemotePanelIdSchema,
@@ -142,7 +142,7 @@ export function RemoteGamepadSettings() {
           <FieldGroup>
             <FieldDescription>
               Enter the panel ID and pairing key the panel shows, or use Link to
-              this Spinnvill on the Device tab's FillaPanel card.
+              this app on the Device tab's FillaPanel card.
             </FieldDescription>
             <form.Field name="panelId">
               {(field) => (
@@ -192,7 +192,7 @@ export function RemoteGamepadSettings() {
       {status.pairing && !status.pairing.kept && (
         <FieldDescription>
           This computer cannot encrypt the pairing key, so the pairing lasts
-          until Spinnvill quits.
+          until NuVoxel Machines quits.
         </FieldDescription>
       )}
     </FieldGroup>

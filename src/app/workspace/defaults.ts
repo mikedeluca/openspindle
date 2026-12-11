@@ -13,8 +13,8 @@ import { newPlate } from "./import-program"
 import type { ImportContext, PlatePlacement } from "./import-program"
 
 export const DEFAULT_PROJECT = {
-  name: "Spinnvill project",
-  fileName: "Spinnvill project.stpnc",
+  name: "NuVoxel Machines project",
+  fileName: "NuVoxel Machines project.stpnc",
 } as const
 
 /**

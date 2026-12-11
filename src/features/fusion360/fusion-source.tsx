@@ -118,7 +118,7 @@ export function FusionSource({ onDone }: { onDone: () => void }) {
             size="sm"
             nativeButton={false}
             render={
-              <a href="https://github.com/passeride/openspindle/blob/main/docs/fusion360.md">
+              <a href="https://github.com/nuvoxel/machine/blob/main/docs/fusion360.md">
                 Learn More <ArrowUpRightIcon />
               </a>
             }

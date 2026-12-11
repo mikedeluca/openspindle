@@ -93,7 +93,7 @@ function leftOutNotice(leftOut: readonly string[]): string {
   const list =
     more > 0 ? `${named.join(", ")}, and ${more} more` : named.join(", ")
   const verb = leftOut.length === 1 ? "was" : "were"
-  return `${plural(leftOut.length, "field")} of its embedded setup ${verb} left out, which this version of Spinnvill does not use: ${list}.`
+  return `${plural(leftOut.length, "field")} of its embedded setup ${verb} left out, which this version of NuVoxel Machines does not use: ${list}.`
 }
 
 /**
@@ -225,10 +225,10 @@ export function importProgram(
     })
   }
   if (envelope.version > PLATE_ENVELOPE_VERSION)
-    return fail("It was exported by a newer version of Spinnvill.")
+    return fail("It was exported by a newer version of NuVoxel Machines.")
   if (envelope.version < OLDEST_PLATE_ENVELOPE_VERSION)
     return fail(
-      "It was exported by an earlier version of Spinnvill, which this version cannot read."
+      "It was exported by an earlier version of NuVoxel Machines, which this version cannot read."
     )
   // An earlier version's payload has its probing operations upgraded before reading it
   // optimistically. Its other sources are read upgraded through the schema, so fields that

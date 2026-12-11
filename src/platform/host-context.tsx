@@ -11,7 +11,7 @@ import type { Host } from "./host"
  */
 export async function createHost(log: EndpointLog): Promise<Host> {
   if (!window.spinnvillBridge)
-    throw new Error("Spinnvill runs only as its desktop app.")
+    throw new Error("NuVoxel Machines runs only as its desktop app.")
   return connectElectronHost(window.spinnvillBridge, log)
 }
 

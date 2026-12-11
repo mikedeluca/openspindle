@@ -13,7 +13,7 @@ const pem = nuvoxel.publicKey.export({ type: "spki", format: "pem" }).toString()
 
 const update = {
   version: "0.5.0",
-  files: [{ url: "Spinnvill-0.5.0-universal-mac.zip", sha512: "zip512" }],
+  files: [{ url: "NuVoxel-Machines-0.5.0-universal.zip", sha512: "zip512" }],
 }
 const manifest = (version = "0.5.0", sha512 = "zip512") =>
   new TextEncoder().encode(
@@ -25,14 +25,14 @@ const manifest = (version = "0.5.0", sha512 = "zip512") =>
           image: "nuvoxel-machines-mac",
           platform: "darwin",
           ota: {
-            path: "Spinnvill-0.5.0-universal-mac.zip",
+            path: "NuVoxel-Machines-0.5.0-universal.zip",
             sha256: "a",
             sha512,
             size: 1,
           },
           parts: [
             {
-              path: "Spinnvill-0.5.0-universal.dmg",
+              path: "NuVoxel-Machines-0.5.0-universal.dmg",
               sha256: "b",
               sha512: "dmg",
               size: 1,
