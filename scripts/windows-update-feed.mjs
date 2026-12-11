@@ -6,7 +6,7 @@
 // This writes the blockmap again with electron-builder's own code and puts the signed file's
 // size and sha512 into latest.yml. See docs/releasing.md#signing-on-windows.
 //
-//   node scripts/windows-update-feed.mjs release/Spinnvill-Setup-<version>.exe release/latest.yml
+//   node scripts/windows-update-feed.mjs release/NuVoxel-Machines-Setup-<version>.exe release/latest.yml
 
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";

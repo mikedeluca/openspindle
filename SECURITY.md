@@ -4,7 +4,7 @@ Spinnvill drives a CNC machine, runs local conversion tools and updates itself, 
 
 ## Reporting a vulnerability
 
-Use **Report a vulnerability** on this repository's [Security tab](https://github.com/passeride/openspindle/security/advisories/new). Say what an attacker could do, how to reproduce it and which version you tested. You get a reply there, and the fix and its advisory are prepared with you before anything is made public.
+Use **Report a vulnerability** on this repository's [Security tab](https://github.com/nuvoxel/machine/security/advisories/new). Say what an attacker could do, how to reproduce it and which version you tested. You get a reply there, and the fix and its advisory are prepared with you before anything is made public.
 
 Worth reporting, for example:
 

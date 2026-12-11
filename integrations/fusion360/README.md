@@ -8,10 +8,10 @@ Spinnvill imports the resulting G-code into the workspace.
 
 ## Install
 
-1. Find the **SpinnvillBridge** folder that comes with Spinnvill. On macOS,
-   in Finder, open **Applications**, right-click **Spinnvill.app**, choose
+1. Find the **SpinnvillBridge** folder that comes with NuVoxel Machines. On macOS,
+   in Finder, open **Applications**, right-click **NuVoxel Machines.app**, choose
    **Show Package Contents** and open **Contents → Resources → fusion360**. On
-   Windows, it is in `%LOCALAPPDATA%\Programs\spinnvill\resources\fusion360`.
+   Windows, it is in `%LOCALAPPDATA%\Programs\nuvoxel-machines\resources\fusion360`.
    In Fusion, open **Utilities → Scripts and Add-Ins**, choose **+ → Script or
    add-in from device**, and select that folder. In older Fusion versions, use
    the **Add-Ins** tab and its **+** button.

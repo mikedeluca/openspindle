@@ -2,11 +2,11 @@
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-This policy covers the Windows releases of the NuVoxel machine app (the Spinnvill desktop app in this repository), which [NuVoxel](https://nuvoxel.com) maintains and releases from [nuvoxel/machine](https://github.com/nuvoxel/machine). They are to be signed through SignPath Foundation's program for open-source projects; until the project is accepted they ship unsigned ([Signing on Windows](docs/releasing.md#signing-on-windows)). The Mac app is not signed with a Developer ID certificate or notarized yet, and is outside this policy.
+This policy covers the Windows releases of NuVoxel Machines, the desktop app in this repository, which [NuVoxel](https://nuvoxel.com) maintains and releases from [nuvoxel/machine](https://github.com/nuvoxel/machine). They are to be signed through SignPath Foundation's program for open-source projects; until the project is accepted they ship unsigned ([Signing on Windows](docs/releasing.md#signing-on-windows)). The Mac app is not signed with a Developer ID certificate or notarized yet, and is outside this policy.
 
 ## What is signed
 
-Only what this repository's workflows build on GitHub-hosted runners from this repository's source, at a release tag: `Spinnvill.exe`, the app's own executable, and the installer, `Spinnvill-Setup-<version>.exe` ([.github/actions/windows-installer](.github/actions/windows-installer/action.yml)). SignPath checks every file it signs against [the artifact configurations](.signpath/artifact-configurations), including its product name and version. Nothing built elsewhere, from other source or by anyone else is signed. The libraries and helpers that come with Electron, beside `Spinnvill.exe`, and the native modules of the npm packages the app uses are those projects' own and are not signed by this project.
+Only what this repository's workflows build on GitHub-hosted runners from this repository's source, at a release tag: `NuVoxel Machines.exe`, the app's own executable, and the installer, `NuVoxel-Machines-Setup-<version>.exe` ([.github/actions/windows-installer](.github/actions/windows-installer/action.yml)). SignPath checks every file it signs against [the artifact configurations](.signpath/artifact-configurations), including its product name and version. Nothing built elsewhere, from other source or by anyone else is signed. The libraries and helpers that come with Electron, beside `NuVoxel Machines.exe`, and the native modules of the npm packages the app uses are those projects' own and are not signed by this project.
 
 ## Team roles
 

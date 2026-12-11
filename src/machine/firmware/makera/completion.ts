@@ -139,7 +139,7 @@ export class MakeraCompletion implements CompletionTracker {
       this.phase = "lost"
       this.wait = null
       this.error =
-        "Connection lost. The job may still be running on the machine. Once connected again, Spinnvill follows it again if the machine still plays its program."
+        "Connection lost. The job may still be running on the machine. Once connected again, NuVoxel Machines follows it again if the machine still plays its program."
     }
     return this.update
   }

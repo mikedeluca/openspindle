@@ -177,7 +177,7 @@ export class MachineGateway {
     if (this.principal.kind !== "app")
       throw new MachineError(
         "permission",
-        "Only the Spinnvill app may do this."
+        "Only the NuVoxel Machines app may do this."
       )
   }
 }

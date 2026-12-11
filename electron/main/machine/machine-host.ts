@@ -107,7 +107,7 @@ export class MachineHost {
       cancelId: 1,
       message: "A job is running on the machine.",
       detail:
-        "Quitting disconnects Spinnvill, but the machine keeps running the program. Use Stop first to end it.",
+        "Quitting disconnects NuVoxel Machines, but the machine keeps running the program. Use Stop first to end it.",
     })
     return response === 0
   }
@@ -156,7 +156,7 @@ export class MachineHost {
 
   private fork(start: { reconnect: boolean; error: string | null }) {
     const child = utilityProcess.fork(MACHINE_PROCESS, [], {
-      serviceName: "Spinnvill Machine",
+      serviceName: "NuVoxel Machines machine process",
     })
     this.child = child
     child.on("message", (message: FromMachine) => this.receive(message))
@@ -228,8 +228,8 @@ export class MachineHost {
     ]
     const again = this.exits.length <= RESTARTS
     const error = again
-      ? `Spinnvill's machine process stopped (exit code ${code}), which ended the connection. A running program keeps running on the machine: connect again to follow or stop it.`
-      : `Spinnvill's machine process stopped ${this.exits.length} times within a minute (exit code ${code}) and was not started again. A running program keeps running on the machine: restart Spinnvill to connect again.`
+      ? `The app's machine process stopped (exit code ${code}), which ended the connection. A running program keeps running on the machine: connect again to follow or stop it.`
+      : `The app's machine process stopped ${this.exits.length} times within a minute (exit code ${code}) and was not started again. A running program keeps running on the machine: restart NuVoxel Machines to connect again.`
     this.options.reports.processError("machine", new Error(error), "onexit")
     this.changed(disconnectedSnapshot(0, "Connect a device first.", error))
     if (!again) return

@@ -1,7 +1,7 @@
 {
   "$schema": "https://nuvoxel.com/schemas/build.v1.json",
   "schema": 1,
-  "name": "NuVoxel machine app",
+  "name": "NuVoxel Machines",
   "summary": "The desktop app that orchestrates workshop machines, starting with the Makera Z1. Built on the open-source OpenSpindle and Spinnvill projects.",
   "license": "MIT",
   "status": "In development",

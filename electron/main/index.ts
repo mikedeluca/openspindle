@@ -43,18 +43,20 @@ const DEV_ICON = app.isPackaged
   : fileURLToPath(new URL("../../build/icon.png", import.meta.url))
 
 registerAppScheme()
-app.setName("Spinnvill")
+app.setName("NuVoxel Machines")
 // Windows shows a notification only for an app whose ID its Start menu shortcut carries: the
 // installer gives the shortcut electron-builder.yml's appId.
-if (process.platform === "win32")
-  app.setAppUserModelId("com.openspindle.desktop")
-// Existing installations keep their workspace, Chromium preferences and pairings.
+if (process.platform === "win32") app.setAppUserModelId("com.nuvoxel.machines")
+// Existing installations keep their workspace, Chromium preferences and pairings: the app was
+// called Spinnvill, and OpenSpindle before that, and its data folder is named after the app.
 const suffix = app.isPackaged ? "" : "-dev"
 const profile = `${app.getPath("userData")}${suffix}`
-const legacyProfile = path.join(app.getPath("appData"), `OpenSpindle${suffix}`)
+const earlierProfile = ["Spinnvill", "OpenSpindle"]
+  .map((name) => path.join(app.getPath("appData"), `${name}${suffix}`))
+  .find((folder) => existsSync(folder))
 app.setPath(
   "userData",
-  !existsSync(profile) && existsSync(legacyProfile) ? legacyProfile : profile
+  !existsSync(profile) && earlierProfile ? earlierProfile : profile
 )
 if (!app.isPackaged)
   app.setAppLogsPath(path.join(app.getPath("userData"), "logs"))
@@ -103,9 +105,9 @@ else {
     .whenReady()
     .then(() => start(diagnostics, openedFiles, files))
     .catch((error: unknown) => {
-      log.error("Spinnvill failed to start", error)
+      log.error("NuVoxel Machines failed to start", error)
       dialog.showErrorBox(
-        "Spinnvill failed to start",
+        "NuVoxel Machines failed to start",
         error instanceof Error ? error.message : String(error)
       )
       app.quit()
@@ -129,7 +131,7 @@ function startDiagnostics(): Diagnostics {
     import.meta.env.SENTRY_DSN || undefined
   )
   const { version, os, electron } = appInfo()
-  log.info(`Spinnvill ${version} started on ${os}, Electron ${electron}`)
+  log.info(`NuVoxel Machines ${version} started on ${os}, Electron ${electron}`)
   return new Diagnostics(settings, reports)
 }
 
@@ -239,7 +241,7 @@ function start(
       simulator.dispose()
       remoteGamepad.dispose()
       pcb.dispose()
-      log.info("Spinnvill quit")
+      log.info("NuVoxel Machines quit")
       log.flushSync()
       return
     }

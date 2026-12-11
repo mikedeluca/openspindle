@@ -26,7 +26,7 @@ export type RouterContext = {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  head: () => ({ meta: [{ title: "Spinnvill" }] }),
+  head: () => ({ meta: [{ title: "NuVoxel Machines" }] }),
   component: RootLayout,
 })
 

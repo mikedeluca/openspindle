@@ -228,7 +228,7 @@ export class FillaPanelService {
       ok: true,
       message: kept
         ? result.message
-        : `${result.message} It is kept until Spinnvill quits: this computer cannot encrypt it.`,
+        : `${result.message} It is kept until NuVoxel Machines quits: this computer cannot encrypt it.`,
     }
   }
 

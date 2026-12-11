@@ -230,8 +230,8 @@ export function DevicePanel({
         <Alert role="status">
           <LoaderCircle className="animate-spin" />
           <AlertDescription>
-            The machine is restarting. Spinnvill connects to it again once it is
-            back.
+            The machine is restarting. NuVoxel Machines connects to it again
+            once it is back.
           </AlertDescription>
         </Alert>
       )}
@@ -239,8 +239,8 @@ export function DevicePanel({
         <Alert role="status">
           <LoaderCircle className="animate-spin" />
           <AlertDescription>
-            The connection was lost. Spinnvill connects to the machine again
-            once it answers.
+            The connection was lost. NuVoxel Machines connects to the machine
+            again once it answers.
           </AlertDescription>
         </Alert>
       )}

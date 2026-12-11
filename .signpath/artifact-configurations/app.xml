@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   SignPath artifact configuration "app": the unpacked Windows app, release/win-unpacked, as
-  actions/upload-artifact zips it (its files at the zip's root). Signs Spinnvill.exe, the app's own
+  actions/upload-artifact zips it (its files at the zip's root). Signs NuVoxel Machines.exe, the app's own
   executable; what Electron and the npm packages bring stays as it is (CODE_SIGNING.md).
   In SignPath: Projects > the project > Artifact Configurations > New, slug "app".
   electron-builder writes the release's version and the build number into the executable's product
@@ -12,7 +12,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="Spinnvill.exe" product-name="Spinnvill" product-version="${version}">
+    <pe-file path="NuVoxel Machines.exe" product-name="NuVoxel Machines" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

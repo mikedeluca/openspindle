@@ -87,7 +87,7 @@ function responseError(
   if (!pairing && status === 404)
     return new RpcError(
       "UNAVAILABLE",
-      "Update Spinnvill Bridge from this Spinnvill app, then restart the add-in in Fusion 360 and reconnect."
+      "Update Spinnvill Bridge from this app, then restart the add-in in Fusion 360 and reconnect."
     )
   if (status === 410)
     return new RpcError(
@@ -195,7 +195,7 @@ export class FusionService {
     socket.on("error", () => {
       if (this.socket !== socket) return
       this.discoveryError =
-        "Cannot listen for Fusion 360 connections. Close other Spinnvill instances, then restart Spinnvill."
+        "Cannot listen for Fusion 360 connections. Close other copies of NuVoxel Machines, then restart it."
       log.warn(this.discoveryError)
       this.closeSocket()
       this.cancelVerification()

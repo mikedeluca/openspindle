@@ -258,7 +258,7 @@ export class PartedCompletion implements CompletionTracker {
     if (this.between)
       this.ended = {
         phase: "lost",
-        error: `Connection lost before part ${this.index + 2} of ${this.parts.length} started. Once connected again, Spinnvill starts it if the machine plays no file.`,
+        error: `Connection lost before part ${this.index + 2} of ${this.parts.length} started. Once connected again, NuVoxel Machines starts it if the machine plays no file.`,
       }
     else this.current?.disconnected()
     return this.update

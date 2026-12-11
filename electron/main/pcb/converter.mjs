@@ -558,7 +558,7 @@ export async function generate(
             // pcb2gcode's single pass plunges where it cuts: never run it in place of the rings.
             if (!cleared.skipped.length && cutsBelowSurface(produced))
               throw new Error(
-                `${names[role]}: Spinnvill could not read the openings in pcb2gcode's mask program, so it cannot lay out their passes.`
+                `${names[role]}: NuVoxel Machines could not read the openings in pcb2gcode's mask program, so it cannot lay out their passes.`
               )
             throw new InputError(
               `No mask opening is wider than the ${millimetres(parameters.maskDiameter)} tool after the ${millimetres(parameters.maskInset)} pad inset: choose a narrower tool or a smaller pad inset.`
@@ -633,7 +633,7 @@ export async function generate(
     programs.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
     const warnings = [
       "Machining values are examples, not a verified tool/material recipe. Confirm work zero, tooling, clearances and depth before Run.",
-      "SVGs show pcb2gcode geometry before back-side mirroring. Spinnvill previews the actual generated CNC coordinates.",
+      "SVGs show pcb2gcode geometry before back-side mirroring. NuVoxel Machines previews the actual generated CNC coordinates.",
     ]
     if (
       files.some((file) => sideOf(file.role) === "back") ||

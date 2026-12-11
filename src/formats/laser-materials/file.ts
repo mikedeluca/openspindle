@@ -45,7 +45,7 @@ export function importLaserMaterials(text: string): LaserMaterialImport {
     throw new Error("This file is not a laser material library.")
   if (file.data.version > VERSION)
     throw new Error(
-      "This laser material library was saved by a newer version of Spinnvill."
+      "This laser material library was saved by a newer version of NuVoxel Machines."
     )
   return readLaserMaterials(file.data.materials)
 }

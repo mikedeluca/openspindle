@@ -684,7 +684,7 @@ export function decodeStepNc<TValue>(
   const header = [reader.record(), reader.record(), reader.record()]
   if (!HeaderSchema.safeParse(header).success)
     throw new Error(
-      "This is not an Spinnvill STEP-NC project. General CAD STEP and third-party STEP-NC import are not supported."
+      "This is not a NuVoxel Machines STEP-NC project. General CAD STEP and third-party STEP-NC import are not supported."
     )
   reader.expect("ENDSEC;")
   reader.expect("DATA;")

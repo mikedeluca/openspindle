@@ -28,7 +28,7 @@ async function readOpenedFiles(
     if (!kind) {
       opened.problems.push({
         fileName,
-        message: "Spinnvill opens NC programs and STEP-NC projects.",
+        message: "NuVoxel Machines opens NC programs and STEP-NC projects.",
       })
       continue
     }
